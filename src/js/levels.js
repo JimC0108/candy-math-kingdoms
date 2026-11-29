@@ -1,19 +1,30 @@
 export const WORLDS = [
   {
     id: 1,
-    name: "Number Kingdom",
-    title: "World 1: Number Kingdom",
+    name: "Sugarnova",
+    title: "Planet 1: Sugarnova",
     term: 1,
-    tagline: "Angles, shapes, and giant numbers",
+    tagline: "Term 1 · the candy planet",
+    art: "planet-1-sugarnova.jpg",
     unlockStars: 0,
   },
   {
     id: 2,
-    name: "Fraction Forest",
-    title: "World 2: Fraction Forest",
+    name: "Fructara",
+    title: "Planet 2: Fructara",
     term: 2,
-    tagline: "MDAS, measures, and fractions",
+    tagline: "Term 2 · the fruit-forest planet",
+    art: "planet-2-fructara.jpg",
     unlockStars: 8,
+  },
+  {
+    id: 3,
+    name: "Crystallis",
+    title: "Planet 3: Crystallis",
+    term: 3,
+    tagline: "Term 3 · coming soon",
+    art: "planet-3-crystallis.jpg",
+    locked: true,
   },
 ];
 
@@ -32,29 +43,29 @@ export function candyName(type) {
 export const CANDY_LABEL = ["Heart", "Sun", "Blue star", "Clover", "Grape", "Drop"];
 
 const NK = [
-  ["nk-1", "Angle Garden", "Spot acute, right, and obtuse angles.", ["angles"], ["easy"], 22, 700],
-  ["nk-2", "Triangle Trail", "Name triangles by their sides and angles.", ["triangles"], ["easy", "medium"], 22, 1000],
-  ["nk-3", "Quad Castle", "Tell squares, rectangles, and other quads apart.", ["quads"], ["easy", "medium"], 20, 1200],
-  ["nk-4", "Perimeter Park", "Walk all the way around each shape.", ["perimeter"], ["easy", "medium"], 20, 1400],
-  ["nk-5", "Digit Palace", "Read big numbers and place value.", ["words", "place"], ["easy", "medium"], 20, 1600],
-  ["nk-6", "Compare River", "Compare and round huge numbers.", ["compare", "round"], ["medium"], 20, 1800],
-  ["nk-7", "Sum Bridge", "Add and subtract up to a million.", ["addition", "subtraction"], ["medium"], 20, 2000],
-  ["nk-8", "Times Market", "Multiply, then estimate to check.", ["multiplication", "estimate"], ["medium", "hard"], 18, 2100],
-  ["nk-9", "Share Harbor", "Divide bigger numbers.", ["division"], ["medium", "hard"], 20, 2000],
-  ["nk-10", "Kingdom Quest", "Multi-step stories from the whole kingdom.", ["word-problems", "addition", "multiplication", "division"], ["medium", "hard"], 22, 2300],
+  ["nk-1", "Angles", "Spot acute, right, and obtuse angles.", ["angles"], ["easy"], 22, 700],
+  ["nk-2", "Triangles", "Name triangles by their sides and angles.", ["triangles"], ["easy", "medium"], 22, 1000],
+  ["nk-3", "Quadrilaterals", "Tell squares, rectangles, and other quads apart.", ["quads"], ["easy", "medium"], 20, 1200],
+  ["nk-4", "Perimeter", "Walk all the way around each shape.", ["perimeter"], ["easy", "medium"], 20, 1400],
+  ["nk-5", "Big Numbers", "Read big numbers and place value.", ["words", "place"], ["easy", "medium"], 20, 1600],
+  ["nk-6", "Compare & Round", "Compare and round huge numbers.", ["compare", "round"], ["medium"], 20, 1800],
+  ["nk-7", "Add & Subtract", "Add and subtract up to a million.", ["addition", "subtraction"], ["medium"], 20, 2000],
+  ["nk-8", "Multiply", "Multiply, then estimate to check.", ["multiplication", "estimate"], ["medium", "hard"], 18, 2100],
+  ["nk-9", "Divide", "Divide bigger numbers.", ["division"], ["medium", "hard"], 20, 2000],
+  ["nk-10", "Word Problems", "Multi-step stories from the whole planet.", ["word-problems", "addition", "multiplication", "division"], ["medium", "hard"], 22, 2300],
 ];
 
 const FF = [
-  ["ff-1", "MDAS Meadow", "Multiply and divide before you add or subtract.", ["mdas", "sentences"], ["easy", "medium"], 22, 900],
-  ["ff-2", "Measure Mill", "Convert length, mass, and capacity.", ["convert"], ["easy", "medium"], 20, 1200],
-  ["ff-3", "Clock Canopy", "Change time units and find elapsed time.", ["time"], ["easy", "medium"], 20, 1400],
-  ["ff-4", "Fraction Clearing", "Proper, improper, mixed, and the number line.", ["frac-types", "mixed", "numline"], ["easy", "medium"], 20, 1600],
-  ["ff-5", "Similar Brook", "Add and subtract fractions with the same denominator.", ["similar"], ["easy", "medium", "hard"], 18, 1800],
-  ["ff-6", "Different Den", "Compare and order unlike fractions.", ["dissimilar"], ["medium", "hard"], 18, 1900],
-  ["ff-7", "Twin Trees", "Find equivalent fractions and simplest form.", ["equivalent"], ["easy", "medium"], 18, 2000],
-  ["ff-8", "Factor Fort", "Factors and multiples up to 100.", ["factors", "multiples"], ["easy", "medium"], 18, 2100],
-  ["ff-9", "Forest Mix", "A little of everything in the forest.", ["mdas", "convert", "similar", "equivalent"], ["medium"], 20, 2100],
-  ["ff-10", "Champion Grove", "The hardest questions in Fraction Forest.", ["mdas", "time", "similar", "dissimilar", "factors"], ["hard", "medium"], 22, 2300],
+  ["ff-1", "MDAS", "Multiply and divide before you add or subtract.", ["mdas", "sentences"], ["easy", "medium"], 22, 900],
+  ["ff-2", "Measures", "Convert length, mass, and capacity.", ["convert"], ["easy", "medium"], 20, 1200],
+  ["ff-3", "Time", "Change time units and find elapsed time.", ["time"], ["easy", "medium"], 20, 1400],
+  ["ff-4", "Fraction Basics", "Proper, improper, mixed, and the number line.", ["frac-types", "mixed", "numline"], ["easy", "medium"], 20, 1600],
+  ["ff-5", "Like Fractions", "Add and subtract fractions with the same denominator.", ["similar"], ["easy", "medium", "hard"], 18, 1800],
+  ["ff-6", "Unlike Fractions", "Compare and order unlike fractions.", ["dissimilar"], ["medium", "hard"], 18, 1900],
+  ["ff-7", "Equivalents", "Find equivalent fractions and simplest form.", ["equivalent"], ["easy", "medium"], 18, 2000],
+  ["ff-8", "Factors & Multiples", "Factors and multiples up to 100.", ["factors", "multiples"], ["easy", "medium"], 18, 2100],
+  ["ff-9", "Forest Mix", "A little of everything on Fructara.", ["mdas", "convert", "similar", "equivalent"], ["medium"], 20, 2100],
+  ["ff-10", "Fructara Trial", "The hardest questions on Fructara.", ["mdas", "time", "similar", "dissimilar", "factors"], ["hard", "medium"], 22, 2300],
 ];
 
 function pack(world, rows) {

@@ -646,6 +646,94 @@ input[type="text"], input[type="password"], .draft {
   text-align: center;
 }
 .float-actions { display: flex; justify-content: space-between; margin-top: 8px; }
+.node-name {
+  position: absolute;
+  top: calc(100% + 2px);
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 11px;
+  line-height: 1.1;
+  color: #3a2158;
+  background: rgba(255,255,255,.88);
+  border-radius: 999px;
+  padding: 1px 6px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.planet-grid { display: grid; gap: 12px; }
+.planet-card {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: 10px;
+  align-items: center;
+  text-align: left;
+  border: 0;
+  border-radius: 22px;
+  background: white;
+  padding: 8px;
+  box-shadow: 0 6px 0 rgba(90,56,116,.12);
+}
+.planet-card img { width: 96px; height: 96px; object-fit: cover; border-radius: 18px; background: #102046; }
+.planet-card small { display: block; font-weight: 600; }
+.planet-card.locked { filter: grayscale(.35); }
+.story {
+  min-height: calc(100dvh - var(--dock-h) - 36px);
+  border-radius: 28px;
+  overflow: hidden;
+  background: #102046 center/cover no-repeat;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+.story-sky { background-color: #07101f; background-size: contain; }
+.story-card {
+  margin: 12px;
+  background: rgba(255,255,255,.94);
+  border-radius: 20px;
+  padding: 14px 16px;
+  box-shadow: 0 8px 0 rgba(40,16,60,.18);
+}
+.story-card p { margin: 0 0 12px; font-size: 18px; line-height: 1.35; }
+.story-actions { display: flex; gap: 8px; justify-content: flex-end; }
+@media (orientation: portrait) and (max-width: 900px) {
+  .sky.playing {
+    height: 100dvh;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 8px 10px 10px;
+    overflow: hidden;
+  }
+  .sky.playing .level-screen {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+  }
+  .sky.playing .level-top { flex-wrap: wrap; gap: 4px; margin-bottom: 4px; }
+  .sky.playing .level-title { flex: 1 1 100%; min-height: 36px; font-size: 15px; }
+  .sky.playing .hud { flex-direction: column; align-items: stretch; gap: 4px; margin: 2px 0; }
+  .sky.playing .moves-pill, .sky.playing .goal-pill { padding: 4px 8px; }
+  .sky.playing .moves-pill b { font-size: 22px; }
+  .sky.playing .board-wrap {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    container-type: size;
+  }
+  .sky.playing .board {
+    width: min(100cqw, 100cqh);
+    height: min(100cqw, 100cqh);
+    max-width: none;
+  }
+  .sky.playing .float-actions { margin-top: 6px; }
+}
 
 @media (max-width: 859px) {
   .sky { padding-bottom: calc(var(--dock-h) + 36px); }

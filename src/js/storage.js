@@ -85,7 +85,8 @@ export function migrateProfile(profile) {
   profile.avatar = next;
   const owned = new Set(profile.owned || []);
   for (const id of DEFAULT_OWNED) owned.add(id);
-  profile.owned = [...owned];
+    profile.owned = [...owned];
+  if (profile.seenStory === undefined) profile.seenStory = true;
 }
 
 export function loadDB() {
@@ -136,12 +137,13 @@ export function createProfile(name, pin, base = "girl") {
     challenge: { start: now, earned: 0, goal: 2400, days: 14, done: false },
     week: { id: isoWeek(new Date()), stars: 0 },
     remote: null,
+    seenStory: false,
   };
 }
 
 export const RANKS = [
   { id: "explorer", name: "Math Explorer", next: "Earn 12 stars to become a Number Knight." },
-  { id: "knight", name: "Number Knight", next: "Earn 8 stars in Fraction Forest to become a Fraction Hero." },
+  { id: "knight", name: "Number Knight", next: "Earn 8 stars on Fructara to become a Fraction Hero." },
   { id: "hero", name: "Fraction Hero", next: "Clear both worlds and answer 40 questions to become a Math Champion." },
   { id: "champion", name: "Math Champion", next: "You reached the top rank. Keep your streak glowing!" },
 ];
@@ -152,8 +154,8 @@ export const BADGES = [
   { id: "perfect-trio", name: "Perfect Trio", desc: "Earn 3 stars on a level" },
   { id: "hot-streak", name: "Hot Streak", desc: "Answer 10 questions in a row" },
   { id: "speed-solver", name: "Speed Solver", desc: "Answer 5 questions with time to spare" },
-  { id: "kingdom-cleared", name: "Kingdom Cleared", desc: "Finish every Number Kingdom level" },
-  { id: "forest-cleared", name: "Forest Cleared", desc: "Finish every Fraction Forest level" },
+  { id: "kingdom-cleared", name: "Sugarnova Cleared", desc: "Finish every Sugarnova kingdom" },
+  { id: "forest-cleared", name: "Fructara Cleared", desc: "Finish every Fructara kingdom" },
   { id: "gem-keeper", name: "Gem Keeper", desc: "Hold 100 gems" },
   { id: "shop-star", name: "Shop Star", desc: "Buy an item with gems" },
   { id: "review-rookie", name: "Review Rookie", desc: "Answer 10 review questions" },
