@@ -1,0 +1,1141 @@
+import { QUESTIONS, SKILLS, TIME_LIMIT, questionsFor, displayChoice } from "./questions.js";
+import { LEVELS, WORLDS, worldById, levelsIn, starsFor, candyName } from "./levels.js";
+import { createState, trySwap, clearCells, cellsInBurst, shuffleState, grantMoves, hint } from "./match3.js";
+import { chibiSVG, ITEMS, TABS, itemsIn, spriteURL } from "./chibi.js";
+import { figureSVG } from "./figures.js";
+import { createAudio } from "./audio.js";
+import { LEADERBOARD_CONFIG } from "./leaderboard.config.js";
+import { createLeaderboard } from "./leaderboard.js";
+import {
+  loadDB, saveDB, createProfile, cleanName, kindName, hashPin, rankOf, worldStars,
+  grantLevel, noteAnswer, buyItem, challengeView, nextPrize, mastery, collectBadges,
+  BADGES, leaderRow, findItem,
+} from "./storage.js";
+
+const audio = createAudio();
+const S = {
+  screen: "login",
+  db: loadDB(),
+  profile: null,
+  world: 1,
+  shopTab: "hair",
+  boardScope: "all",
+  boardTab: "device",
+  boardRows: [],
+  boardNote: "",
+  run: null,
+  question: null,
+  review: null,
+  timer: null,
+  celebrate: null,
+  selected: null,
+  pointer: null,
+  busy: false,
+  draftName: "",
+  draftBase: "girl",
+  draftPin: "",
+  draftPin2: "",
+  formError: "",
+  firstVisit: false,
+  modal: null,
+};
+
+const leaderboard = createLeaderboard(resolveConfig(), () => S.db.profiles);
+
+function resolveConfig() {
+  const live = window.CANDY_MATH_CONFIG || {};
+  return {
+    supabaseUrl: (live.supabaseUrl || LEADERBOARD_CONFIG.supabaseUrl || "").trim(),
+    supabaseAnonKey: (live.supabaseAnonKey || LEADERBOARD_CONFIG.supabaseAnonKey || "").trim(),
+  };
+}
+
+function esc(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+}
+
+function wait(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function gemSVG(size = 28) {
+  const id = `gem${Math.random().toString(36).slice(2, 7)}`;
+  return `<svg class="gem" width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe6f7"/><stop offset=".35" stop-color="#ff4fa3"/><stop offset=".7" stop-color="#d423e0"/><stop offset="1" stop-color="#7a2cff"/></linearGradient></defs><path d="M32 3 58 24 32 62 6 24Z" fill="url(#${id})" stroke="#fff" stroke-width="2.5"/><path d="M6 24h52M32 3 18 24 32 62 46 24Z" fill="none" stroke="rgba(255,255,255,.8)" stroke-width="2"/><path d="M22 12 28 22 18 22Z" fill="rgba(255,255,255,.85)"/></svg>`;
+}
+
+function starSVG(on = true) {
+  return `<svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true"><path d="m10 1 2.6 5.6L18 7.4l-4 4.1.9 6L10 14.8 5.1 17.5 6 11.5 2 7.4l5.4-.8Z" fill="${on ? "#ffd45a" : "rgba(255,255,255,.45)"}" stroke="${on ? "#e09a00" : "rgba(255,255,255,.7)"}" stroke-width="1"/></svg>`;
+}
+
+function chestSVG() {
+  return `<svg width="72" height="56" viewBox="0 0 72 56" aria-hidden="true"><rect x="6" y="18" width="60" height="32" rx="6" fill="#c47a3a" stroke="#5a3874" stroke-width="3"/><path d="M6 30h60" stroke="#5a3874" stroke-width="3"/><path d="M10 18c0-10 12-16 26-16s26 6 26 16" fill="#e7a15a" stroke="#5a3874" stroke-width="3"/><rect x="32" y="26" width="8" height="10" rx="2" fill="#ffd45a" stroke="#5a3874" stroke-width="2"/></svg>`;
+}
+
+const CANDY_FILES = ["candy-heart", "candy-star-yellow", "candy-star-blue", "candy-star-green", "candy-orb", "candy-drop"];
+
+function candySVG(cell) {
+  const mark = cell.special ? `<span class="candy-mark ${cell.special}"></span>` : "";
+  return `<span class="candy-wrap">${mark}<img class="candy" src="${spriteURL(`${CANDY_FILES[cell.type]}.png`)}" alt=""></span>`;
+}
+
+function powerArt(kind) {
+  if (kind === "line") return "✨";
+  if (kind === "color") return "🌈";
+  if (kind === "shuffle") return "🔀";
+  if (kind === "moves") return "👣";
+  return "💣";
+}
+
+const POWER_LABEL = { bomb: "BOMB", line: "LINE CLEAR", color: "COLOR BOMB", shuffle: "SHUFFLE", moves: "EXTRA MOVES" };
+
+function save() {
+  saveDB(S.db);
+}
+
+function toast(message) {
+  const el = document.getElementById("toast");
+  el.textContent = message;
+  el.hidden = false;
+  clearTimeout(S.toastTimer);
+  S.toastTimer = setTimeout(() => { el.hidden = true; }, 2400);
+}
+
+function overlay(html) {
+  document.getElementById("overlay").innerHTML = html || "";
+}
+
+function stopTimer() {
+  if (S.timer) clearInterval(S.timer);
+  S.timer = null;
+}
+
+function playerChip(profile) {
+  const rank = rankOf(profile).name;
+  return `<button class="who" data-action="profile" type="button"><span class="who-face">${chibiSVG(profile.avatar, 46)}</span><span class="who-text"><strong>${esc(profile.name)}</strong><em>${esc(rank)}</em></span></button>`;
+}
+
+function dock(active) {
+  const items = [["review", "Quests"], ["shop", "Customize"], ["map", "Map"]];
+  return `<nav class="dock">${items.map(([id, label]) => `<button type="button" data-action="${id}" class="${active === id ? "active" : ""}">${label}</button>`).join("")}</nav>`;
+}
+
+function soundButton() {
+  return `<button class="icon-btn" type="button" data-action="sound" aria-label="${audio.muted ? "Unmute" : "Mute"}">${audio.muted ? "🔇" : "🔊"}</button>`;
+}
+
+function gemPanel(profile) {
+  const prize = nextPrize(profile);
+  const away = prize ? Math.max(0, prize.price - profile.gems) : 0;
+  const unlock = findItem(profile.lastUnlock);
+  const challenge = challengeView(profile);
+  const pct = Math.min(100, Math.round((challenge.earned / challenge.goal) * 100));
+  const art = unlock ? chibiSVG({ ...profile.avatar, [unlock.slot]: unlock.key }, 92) : chestSVG();
+  return `<aside class="gem-panel">
+    <h2>Gem achievements</h2>
+    <div class="total-label">Your total gems</div>
+    <div class="total-row">${gemSVG(42)} ${profile.gems.toLocaleString("en-US")}</div>
+    <div class="unlock-card">
+      <div class="red-flag">New unlock</div>
+      <div class="unlock-name">${unlock ? esc(unlock.name) : "Play a level to unlock a prize"}</div>
+      ${art}
+      ${unlock ? `<div class="new-flag" style="position:static;display:inline-block;margin-top:4px">NEW!</div>` : ""}
+    </div>
+    <div class="chest-block">
+      <strong>Treasure chest</strong>
+      <span class="away">${prize ? (away === 0 ? "Ready to open!" : `${away} gems away`) : "All prizes yours!"}</span>
+      ${chestSVG()}
+    </div>
+    <button class="btn purple wide" type="button" data-action="shop">🎨 Customize</button>
+    <div class="challenge">
+      <h3>Gem challenge</h3>
+      <div class="ch-count">${gemSVG(18)} ${challenge.earned.toLocaleString("en-US")} of ${challenge.goal.toLocaleString("en-US")}</div>
+      <div class="bar"><span style="width:${pct}%"></span></div>
+      <div class="ch-meta"><span>📅 ${challenge.daysLeft} days left</span><span>Your contribution ${challenge.contribution}</span></div>
+      <div class="reward-line">${challenge.done ? `<button class="btn gold tiny" type="button" data-action="cert">View certificate</button>` : "Reward: certificate"}</div>
+    </div>
+  </aside>`;
+}
+
+function loginHTML() {
+  const profiles = Object.values(S.db.profiles);
+  return `<section class="login">
+    <div class="title-block"><div class="ribbon">Candy Math Kingdoms</div><h1>Who's playing?</h1><p>Grade 4 math, match-3 style. Saved on this device.</p></div>
+    ${profiles.length ? `<div class="profile-list">${profiles.map((profile) => `<button class="profile-pick ${S.draftName === profile.name ? "selected" : ""}" type="button" data-action="pick-name" data-name="${esc(profile.name)}">${chibiSVG(profile.avatar, 54)}<span><strong>${esc(profile.name)}</strong><br><small>${esc(rankOf(profile).name)}</small></span></button>`).join("")}</div>` : ""}
+    <div class="card">
+      <p class="base-label">Pick your explorer</p>
+      <div class="bases">
+        <button type="button" data-action="base" data-base="girl" class="${S.draftBase === "girl" ? "on" : ""}"><img src="${spriteURL("chibi-girl.png")}" alt=""><span>Girl</span></button>
+        <button type="button" data-action="base" data-base="boy" class="${S.draftBase === "boy" ? "on" : ""}"><img src="${spriteURL("chibi-boy.png")}" alt=""><span>Boy</span></button>
+      </div>
+      <label for="name">Name</label>
+      <input id="name" type="text" maxlength="16" autocomplete="nickname" value="${esc(S.draftName)}" data-bind="draftName" placeholder="Your first name">
+      <label for="pin">4-digit PIN</label>
+      <input id="pin" type="password" inputmode="numeric" maxlength="4" value="${esc(S.draftPin)}" data-bind="draftPin" placeholder="••••">
+      <label for="pin2">Type the PIN again if you are new</label>
+      <input id="pin2" type="password" inputmode="numeric" maxlength="4" value="${esc(S.draftPin2)}" data-bind="draftPin2" placeholder="••••">
+      <p class="error">${esc(S.formError)}</p>
+      <button class="btn pink wide" type="button" data-action="login">Play</button>
+    </div>
+  </section>`;
+}
+
+function greetHTML() {
+  const profile = S.profile;
+  const hello = S.firstVisit ? "Welcome" : "Welcome back";
+  return `<section class="greet card">${chibiSVG(profile.avatar, 180, { scene: true })}
+    <h1>${hello}, ${esc(profile.name)}!</h1>
+    <p class="rank-pill">${esc(rankOf(profile).name)}</p>
+    <p>${S.firstVisit ? "This explorer is yours. Win levels, earn gems, and dress them up." : "Your stars, gems, and outfit were waiting here."}</p>
+    <button class="btn pink wide" type="button" data-action="map">Let's play!</button>
+  </section>`;
+}
+
+const NODES = [[22, 78], [40, 64], [24, 52], [42, 40], [62, 30], [44, 20], [66, 14], [82, 28], [64, 44], [82, 58]];
+
+function mapHTML() {
+  const profile = S.profile;
+  const world = worldById(S.world);
+  const levels = levelsIn(S.world);
+  const unlockedWorld = worldStars(profile, 1) >= 8;
+  const colors = ["blue", "purple", "green"];
+  const current = levels.find((level) => !(profile.levels[level.id]?.stars > 0)) || levels[levels.length - 1];
+  const d = NODES.map((point, index) => `${index ? "L" : "M"}${point[0]} ${point[1]}`).join(" ");
+  const nodes = levels.map((level, index) => {
+    const [x, y] = NODES[index];
+    const stars = profile.levels[level.id]?.stars || 0;
+    const open = level.n === 1 || (profile.levels[levels[index - 1].id]?.stars > 0);
+    const starRow = `<span class="node-stars">${[1, 2, 3].map((n) => starSVG(n <= stars)).join("")}</span>`;
+    return `<button class="node ${colors[index % 3]} ${level.id === current.id ? "current" : ""} ${open ? "" : "locked"}" style="left:${x}%;top:${y}%" type="button" data-action="level" data-id="${level.id}" aria-label="${esc(level.name)}">${open ? level.n : "🔒"}${stars ? starRow : ""}</button>`;
+  }).join("");
+  const hero = NODES[current.n - 1];
+  return `${topbar()}
+    <div class="map-layout">
+      <div>
+        <div class="world-banners">
+          <button class="ribbon wood ${S.world === 1 ? "" : "alt"}" type="button" data-action="world" data-world="1"><span>World 1: Number Kingdom<small>Term 1 · angles, shapes, and giant numbers</small></span></button>
+          <button class="ribbon wood ${S.world === 2 ? "" : "alt"} ${unlockedWorld ? "" : "locked"}" type="button" data-action="world" data-world="2"><span>World 2: Fraction Forest<small>${unlockedWorld ? "Term 2 · MDAS, measures, and fractions" : "Locked · earn 8 stars in Number Kingdom"}</small></span></button>
+          ${unlockedWorld ? "" : `<div class="chain-lock" aria-hidden="true"><svg viewBox="0 0 200 54" width="168" height="46"><path d="M6 28h70M124 28h70" stroke="#c5ccd6" stroke-width="7" stroke-linecap="round"/><path d="M14 28c0-10 10-10 10 0M32 28c0-10 10-10 10 0M50 28c0-10 10-10 10 0M138 28c0-10 10-10 10 0M156 28c0-10 10-10 10 0" fill="none" stroke="#eef2f7" stroke-width="3"/><rect x="78" y="16" width="44" height="30" rx="6" fill="#f4f7fb" stroke="#4a2d66" stroke-width="3"/><path d="M90 18v-7a10 10 0 0 1 20 0v7" fill="none" stroke="#4a2d66" stroke-width="3.5"/><circle cx="100" cy="31" r="4" fill="#4a2d66"/></svg></div>`}
+        </div>
+        <div class="scene world-${S.world}">
+          <svg class="scene-art" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+            <path d="${d}" fill="none" stroke="rgba(120,70,20,.35)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="${d}" fill="none" stroke="#fff6d8" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="${d}" fill="none" stroke="#f0b429" stroke-width="1.2" stroke-dasharray="1.6 1.8" stroke-linecap="round"/>
+          </svg>
+          ${S.world === 1 ? `<svg class="ruler" viewBox="0 0 140 36" aria-hidden="true"><rect x="2" y="8" width="136" height="18" rx="3" fill="#e7c48a" stroke="#6b4420" stroke-width="2"/>${Array.from({ length: 12 }, (_, i) => `<path d="M${12 + i * 10} 8v${i % 2 ? 8 : 12}" stroke="#6b4420" stroke-width="1.4"/>`).join("")}</svg>` : ""}
+          ${nodes}
+          <div class="hero" style="left:${hero[0]}%;top:${hero[1]}%">${chibiSVG(profile.avatar, 92)}</div>
+        </div>
+        <div class="float-actions">
+          <button class="round-btn back" type="button" data-action="login" aria-label="Switch player">←</button>
+          <button class="round-btn help" type="button" data-action="help" aria-label="How to play">?</button>
+        </div>
+      </div>
+      ${gemPanel(profile)}
+    </div>
+    ${dock("map")}`;
+}
+
+function topbar() {
+  return `<header class="topbar">${playerChip(S.profile)}<span class="spacer"></span><button class="icon-btn" type="button" data-action="board" aria-label="Leaderboard">🏆</button>${soundButton()}</header>`;
+}
+
+function shopHTML() {
+  const profile = S.profile;
+  const tab = S.shopTab;
+  const items = itemsIn(tab);
+  const reward = S.celebrate;
+  const banner = reward ? `<div class="ribbon celebrate-sparkle">Level Complete!</div><p class="win-line"><strong>Great job, ${esc(profile.name)}!</strong> You got ${reward.gems} gems${reward.item ? ` + ${esc(reward.item.name)}!` : "!"}${reward.rankUp ? ` New rank: ${esc(reward.rank.name)}!` : ""}</p><p>${"★".repeat(reward.stars)}${"☆".repeat(3 - reward.stars)} · ${esc(reward.level.name)}</p>` : "";
+  const cards = tab === "hair"
+    ? [
+        { id: "base-girl", name: "Wavy Brown", base: "girl", owned: true, equipped: profile.avatar.base !== "boy", art: spriteURL("chibi-girl.png") },
+        { id: "base-boy", name: "Messy Dark", base: "boy", owned: true, equipped: profile.avatar.base === "boy", art: spriteURL("chibi-boy.png") },
+      ]
+    : items.filter((item) => item.painted).map((item) => ({
+        id: item.id,
+        name: item.name,
+        owned: profile.owned.includes(item.id),
+        equipped: profile.avatar[item.slot] === item.key,
+        price: item.price,
+        art: spriteURL(item.card || `${item.id}.png`),
+        fresh: profile.freshItem === item.id,
+      }));
+  return `${topbar()}<section class="sheet shop-head ${reward ? "just-won" : ""}">
+    ${banner}
+    ${chibiSVG(profile.avatar, reward ? 220 : 170, { scene: true })}
+    <div class="name-tag">${esc(profile.name)}</div>
+    <div class="rank-pill">${esc(rankOf(profile).name)}</div>
+    <div class="total-row" style="font-size:28px">${gemSVG(28)} ${profile.gems}</div>
+    <div class="tabs">${TABS.map((item) => `<button type="button" data-action="tab" data-tab="${item.id}" class="${tab === item.id ? "active" : ""}">${item.label}</button>`).join("")}</div>
+    <div class="shop-grid">${cards.map((item) => `<button class="item-card ${item.owned ? "owned" : "locked"} ${item.equipped ? "equipped" : ""}" type="button" data-action="${item.base ? "base-equip" : "item"}" data-id="${item.id}" data-base="${item.base || ""}">
+        ${item.fresh ? `<span class="new-flag">NEW!</span>` : ""}
+        ${item.owned ? `<span class="check">✓</span>` : ""}
+        <img class="item-icon" src="${item.art}" alt="">
+        <span class="item-name">${esc(item.name)}</span>
+        ${item.owned || item.base ? "" : `<span class="price">🔒 ${item.price} ${gemSVG(14)}</span>`}
+      </button>`).join("")}</div>
+  </section>${dock("shop")}`;
+}
+
+function profileHTML() {
+  const profile = S.profile;
+  const rank = rankOf(profile);
+  const stars = worldStars(profile, 1) + worldStars(profile, 2);
+  return `${topbar()}<section class="sheet" style="text-align:center">
+    ${chibiSVG(profile.avatar, 160, { scene: true })}
+    <div class="name-tag">${esc(profile.name)}</div>
+    <p class="rank-pill">${esc(rank.name)}</p>
+    <p>${esc(rank.next)}</p>
+    <div class="stat-grid">
+      <div class="stat"><b>${stars}</b><br>Stars</div>
+      <div class="stat"><b>${profile.gems}</b><br>Gems</div>
+      <div class="stat"><b>${profile.stats.correct}</b><br>Correct answers</div>
+      <div class="stat"><b>${profile.stats.bestStreak}</b><br>Best streak</div>
+    </div>
+    <h2>Badges</h2>
+    <div class="badge-grid">${BADGES.map((badge) => `<div class="badge ${profile.badges.includes(badge.id) ? "" : "off"}"><strong>${esc(badge.name)}</strong><br><small>${esc(badge.desc)}</small></div>`).join("")}</div>
+    <button class="btn gold wide" type="button" data-action="cert">Certificate</button>
+    <button class="btn blue wide" type="button" data-action="login">Switch player</button>
+  </section>${dock("profile")}`;
+}
+
+function boardHTML() {
+  const rows = S.boardTab === "device"
+    ? Object.values(S.db.profiles).map((profile) => leaderRow(profile, S.boardScope)).sort((a, b) => b.stars - a.stars || b.gems - a.gems)
+    : S.boardRows;
+  const starLabel = S.boardScope === "world1" ? "Kingdom stars" : S.boardScope === "world2" ? "Forest stars" : S.boardScope === "week" ? "Week stars" : "Stars";
+  const offlineNote = S.boardTab === "online" && leaderboard.mode === "local"
+    ? `<p>The world board needs a free Supabase setup. Ask a grown-up to follow the README. Players on this device still show up here.</p>`
+    : S.boardNote ? `<p>${esc(S.boardNote)}</p>` : "";
+  return `${topbar()}<section class="sheet">
+    <h1>Star Board</h1>
+    <p>Names, ranks, stars, and gems only.</p>
+    <div class="mode-switch">
+      <button type="button" data-action="board-tab" data-tab="device" class="${S.boardTab === "device" ? "active" : ""}">This device</button>
+      <button type="button" data-action="board-tab" data-tab="online" class="${S.boardTab === "online" ? "active" : ""}">Everyone</button>
+    </div>
+    <div class="filters">
+      ${[["all", "All stars"], ["world1", "Number Kingdom"], ["world2", "Fraction Forest"], ["week", "This week"]].map(([id, label]) => `<button type="button" data-action="board-scope" data-scope="${id}" class="${S.boardScope === id ? "active" : ""}">${label}</button>`).join("")}
+    </div>
+    ${offlineNote}
+    <div class="score-row"><span></span><span>Name</span><span>${starLabel}</span></div>
+    ${rows.length ? rows.map((row, index) => `<div class="score-row"><b>${index + 1}</b><span><strong>${esc(row.name)}</strong><br><small>${esc(row.rank)}</small></span><span>${row.stars} ★<br>${row.gems} gems</span></div>`).join("") : `<p>No scores in this list yet. Win a level and your name will land here.</p>`}
+  </section>${dock("board")}`;
+}
+
+function reviewHTML() {
+  if (!S.review) {
+    const groups = [1, 2].map((term) => {
+      const skills = SKILLS.filter((skill) => skill.term === term);
+      return `<h2>${term === 1 ? "Term 1 · Number Kingdom" : "Term 2 · Fraction Forest"}</h2>` + skills.map((skill) => {
+        const pct = mastery(S.profile, skill.id);
+        const tries = S.profile.skills[skill.id]?.tries || 0;
+        return `<button class="topic" type="button" data-action="practice" data-skill="${skill.id}"><strong>${esc(skill.name)}</strong><span>${tries ? `${pct}%` : "New"}</span><span class="bar"><span style="width:${pct}%"></span></span><small>${esc(skill.lesson)}</small></button>`;
+      }).join("");
+    }).join("");
+    return `${topbar()}<section class="sheet"><h1>Review quests</h1><p>Practice by topic. A short note follows every answer.</p><div class="topic-list">${groups}</div></section>${dock("review")}`;
+  }
+  const session = S.review;
+  if (session.phase === "done") {
+    const pct = mastery(S.profile, session.skill.id);
+    return `${topbar()}<section class="sheet" style="text-align:center"><h1>Quest complete</h1><p>${esc(S.profile.name)}, you got ${session.right} of ${session.queue.length}.</p><p>${esc(session.skill.name)} mastery: ${pct}%</p><div class="bar"><span style="width:${pct}%"></span></div><button class="btn pink wide" type="button" data-action="review">Pick another topic</button></section>${dock("review")}`;
+  }
+  const q = session.queue[session.index];
+  return `${topbar()}<section class="sheet"><p>${esc(session.skill.name)} · ${session.index + 1} of ${session.queue.length} · mastery ${mastery(S.profile, session.skill.id)}%</p>
+    ${questionInner(q, session.phase === "explain")}
+  </section>${dock("review")}`;
+}
+
+function helpHTML() {
+  return `${topbar()}<section class="sheet"><h1>How to play</h1>
+    <p>Swipe three matching candies. Clear the score before your moves run out.</p>
+    <p>A locked power-up shows up at random. Solve the math to use it. A wrong answer or a timeout pops the power-up, then shows the right answer.</p>
+    <p>Easy questions give about 20 seconds, medium about 40, and hard multi-step questions about 75.</p>
+    <p>Passed levels pay gems and sometimes a new chibi item. Gems buy more looks.</p>
+    <button class="btn purple wide" type="button" data-action="map">Back to the map</button>
+  </section>${dock("map")}`;
+}
+
+function certHTML() {
+  const profile = S.profile;
+  const challenge = challengeView(profile);
+  const ready = challenge.done || profile.badges.includes("gem-certificate");
+  return `${topbar()}<section class="sheet">${ready ? `<article class="cert"><p>Candy Math Kingdoms</p><h1>Gem Challenge Certificate</h1><p>This certifies that</p><h2>${esc(profile.name)}</h2><p>rank ${esc(rankOf(profile).name)}, contributed ${challenge.earned.toLocaleString("en-US")} gems toward the ${challenge.goal.toLocaleString("en-US")} gem challenge.</p></article>` : `<h1>Certificate</h1><p>${esc(profile.name)}, the certificate unlocks at ${challenge.goal.toLocaleString("en-US")} gems in one challenge. You have contributed ${challenge.earned}.</p>`}<button class="btn purple wide" type="button" data-action="map">Back to the map</button></section>${dock("map")}`;
+}
+
+function questionInner(q, explained, auto = false) {
+  const figure = figureSVG(q.spec);
+  const choices = S.question?.choices || S.review?.choices || [];
+  const colors = ["pink", "blue", "green", "purple"];
+  const choiceHTML = q.type === "mc"
+    ? `<div class="choices">${choices.map((choice, index) => {
+      const shown = displayChoice(q, choice);
+      let mark = "";
+      if (explained && choice === q.answer) mark = "correct";
+      if (explained && S.review && choice === S.review.picked && choice !== q.answer) mark = "wrong";
+      if (explained && S.question && choice === S.question.picked && choice !== q.answer) mark = "wrong";
+      return `<button class="choice ${colors[index % 4]} ${shown.length > 28 ? "long" : ""} ${mark}" type="button" data-choice="${index}" ${explained ? "disabled" : ""}>${esc(shown)}</button>`;
+    }).join("")}</div>`
+    : `<div class="draft" aria-live="polite">${esc((S.question || S.review).draft || "") || " "}</div>
+      <div class="pad">${["1","2","3","4","5","6","7","8","9", q.answerFormat === "fraction" ? "/" : "C", "0", "⌫"].map((key) => `<button class="btn ${"blue"}" type="button" data-key="${key === "⌫" ? "back" : key === "C" ? "clear" : key}" ${explained ? "disabled" : ""}>${key}</button>`).join("")}</div>
+      ${q.answerFormat === "fraction" ? `<button class="btn gold wide" type="button" data-key="space" ${explained ? "disabled" : ""}>space</button><p>Type a fraction like 3/4 or a mixed number like 1 3/4.</p>` : ""}
+      <button class="btn green wide" type="button" data-action="submit-number" ${explained ? "disabled" : ""}>Check</button>`;
+  const picked = S.question?.picked ?? S.review?.picked;
+  const right = explained && picked != null && canonAnswer(q, picked) === q.answer;
+  const lead = right ? "Correct!" : S.review ? "Not quite." : "The power-up fizzled.";
+  const explain = explained ? `<div class="explain"><strong>${lead} Answer: ${esc(displayChoice(q, q.answer))}</strong><p>${esc(q.explain)}</p>${auto ? "" : `<button class="btn purple wide" type="button" data-action="next-explain">Continue</button>`}</div>` : `<button class="btn gold tiny" type="button" data-action="show-me">Show me</button>`;
+  const seconds = Math.max(0, Math.ceil(((S.question || S.review)?.left || 0) / 1000));
+  const total = (S.question || S.review)?.total || TIME_LIMIT[q.difficulty] * 1000;
+  const left = (S.question || S.review)?.left ?? total;
+  const circ = 201;
+  const offset = circ * (1 - Math.max(0, left) / total);
+  const warn = left / total < 0.45 ? "warn" : "";
+  const danger = left / total < 0.2 ? "danger" : "";
+  return `${figure}<div class="q-row"><div><p class="prompt">${esc(q.prompt)}</p></div><div class="timer ${warn} ${danger}"><svg viewBox="0 0 80 80"><circle class="track" cx="40" cy="40" r="32"/><circle class="prog" cx="40" cy="40" r="32" stroke-dasharray="${circ}" stroke-dashoffset="${offset}"/></svg><b>${seconds}s</b></div></div>${choiceHTML}${explain}`;
+}
+
+function levelHTML() {
+  const level = S.run.level;
+  const world = worldById(level.world);
+  return `<section class="level-screen candy-stage">
+    <header class="level-top">${playerChip(S.profile)}<div class="ribbon level-title">${esc(world.name)} - Level ${level.n}</div><span class="gem-count">${gemSVG(22)} <b data-gems>${S.profile.gems}</b></span>${soundButton()}</header>
+    <div class="hud"><div class="moves-pill">MOVES LEFT<b data-moves>${S.run.state.movesLeft}</b></div><div class="goal-pill"><small>${esc(level.goal.label)}</small><div class="bar"><span data-goal-bar></span></div><b data-goal></b></div></div>
+    <p style="text-align:center;margin:4px 0;font-weight:700">${esc(level.name)} · ${esc(level.blurb)}</p>
+    <div class="board-wrap"><div class="board"></div></div>
+    <div id="qcard"></div>
+    <div class="float-actions"><button class="round-btn back" type="button" data-action="leave" aria-label="Back to map">←</button><button class="btn gold tiny" type="button" data-action="hint">Hint</button></div>
+  </section>`;
+}
+
+function render() {
+  stopTimer();
+  const toastEl = document.getElementById("toast");
+  if (toastEl) toastEl.hidden = true;
+  const root = document.getElementById("app");
+  const screens = { login: loginHTML, greet: greetHTML, map: mapHTML, shop: shopHTML, profile: profileHTML, board: boardHTML, review: reviewHTML, help: helpHTML, cert: certHTML };
+  if (S.screen === "level") {
+    root.innerHTML = `<div class="sky">${levelHTML()}</div>`;
+    requestAnimationFrame(() => {
+      if (S.screen !== "level" || !S.run) return;
+      syncBoard(S.run.state.grid, true);
+      updateHUD();
+      if (!S.profile.tutorial) overlay(`<div class="modal-back"><div class="modal"><h2>Match three!</h2><p>Swipe candies. A locked bomb needs a math answer before it will pop.</p><button class="btn pink wide" type="button" data-action="close-tutorial">Got it</button></div></div>`);
+    });
+    return;
+  }
+  root.innerHTML = `<div class="sky">${screens[S.screen]()}</div>`;
+  if (S.screen === "review" && S.review && S.review.phase === "ask") startTimer(() => answerReview(null));
+  if (S.screen === "board" && S.boardTab === "online" && leaderboard.mode === "supabase" && !S.boardRows.length && !S.boardNote) loadOnline();
+}
+
+function updateHUD() {
+  if (!S.run) return;
+  const state = S.run.state;
+  const level = S.run.level;
+  const moves = document.querySelector("[data-moves]");
+  const goal = document.querySelector("[data-goal]");
+  const bar = document.querySelector("[data-goal-bar]");
+  if (!moves) return;
+  moves.textContent = state.movesLeft;
+  if (level.goal.type === "clear") goal.textContent = `${state.goal.have} / ${state.goal.target}`;
+  else goal.textContent = `${state.score.toLocaleString("en-US")} / ${level.goal.target.toLocaleString("en-US")}`;
+  const pct = level.goal.type === "clear" ? state.goal.have / state.goal.target : Math.min(1, state.score / level.goal.target);
+  bar.style.width = `${Math.round(pct * 100)}%`;
+}
+
+function syncBoard(grid, instant = false) {
+  const board = document.querySelector(".board");
+  if (!board) return;
+  const size = board.clientWidth / 8;
+  if (!size) {
+    S.syncTries = (S.syncTries || 0) + 1;
+    if (S.syncTries < 8) requestAnimationFrame(() => syncBoard(grid, instant));
+    return;
+  }
+  S.syncTries = 0;
+  board.classList.toggle("instant", instant);
+  const existing = new Map([...board.querySelectorAll(".tile")].map((el) => [el.dataset.id, el]));
+  const seen = new Set();
+  for (let r = 0; r < 8; r++) {
+    for (let c = 0; c < 8; c++) {
+      const cell = grid[r][c];
+      const id = String(cell.id);
+      seen.add(id);
+      let el = existing.get(id);
+      const transform = `translate(${c * size}px, ${r * size}px)`;
+      if (!el) {
+        el = document.createElement("button");
+        el.className = "tile";
+        el.type = "button";
+        el.dataset.id = id;
+        el.innerHTML = candySVG(cell);
+        el.style.width = `${size}px`;
+        el.style.height = `${size}px`;
+        board.appendChild(el);
+        el.style.transform = instant ? transform : `translate(${c * size}px, ${(r - 8) * size}px)`;
+        if (!instant) requestAnimationFrame(() => { el.style.transform = transform; });
+      } else {
+        el.style.width = `${size}px`;
+        el.style.height = `${size}px`;
+        el.style.transform = transform;
+        if (el.dataset.kind !== `${cell.type}:${cell.special || ""}`) {
+          el.innerHTML = candySVG(cell);
+        }
+      }
+      el.dataset.kind = `${cell.type}:${cell.special || ""}`;
+      el.dataset.r = String(r);
+      el.dataset.c = String(c);
+      el.classList.toggle("selected", Boolean(S.selected && S.selected.r === r && S.selected.c === c));
+    }
+  }
+  for (const [id, el] of existing) {
+    if (!seen.has(id)) {
+      el.classList.add("burst");
+      setTimeout(() => el.remove(), 180);
+    }
+  }
+  if (instant) requestAnimationFrame(() => board.classList.remove("instant"));
+  placeLock();
+}
+
+function placeLock() {
+  const board = document.querySelector(".board");
+  if (!board || !S.run) return;
+  let badge = board.querySelector(".lock-badge");
+  if (!S.run.lock) {
+    badge?.remove();
+    return;
+  }
+  const pos = findCell(S.run.lock.cellId);
+  if (!pos) return;
+  const size = board.clientWidth / 8;
+  if (!badge) {
+    badge = document.createElement("div");
+    badge.className = "lock-badge";
+    board.appendChild(badge);
+  }
+  badge.style.width = `${size}px`;
+  badge.style.height = `${size}px`;
+  badge.style.transform = `translate(${pos.c * size}px, ${pos.r * size}px)`;
+  badge.innerHTML = `<div class="power-glow">${powerArt(S.run.lock.power)}<svg viewBox="0 0 32 32" width="42%" height="42%"><rect x="7" y="14" width="18" height="13" rx="3" fill="#5a3874"/><path d="M11 14v-3a5 5 0 0 1 10 0v3" fill="none" stroke="#ffd45a" stroke-width="2.4"/><circle cx="16" cy="20" r="1.6" fill="#ffd45a"/></svg></div>`;
+}
+
+function findCell(id) {
+  const grid = S.run?.state.grid;
+  if (!grid) return null;
+  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) if (grid[r][c].id === id) return { r, c, cell: grid[r][c] };
+  return null;
+}
+
+function keepLock() {
+  if (!S.run?.lock) return;
+  if (!findCell(S.run.lock.cellId)) {
+    const cells = S.run.state.grid.flat();
+    S.run.lock.cellId = cells[Math.floor(Math.random() * cells.length)].id;
+  }
+}
+
+async function playResult(result) {
+  S.busy = true;
+  if (result.swappedGrid) {
+    audio.swap();
+    syncBoard(result.swappedGrid);
+    await wait(170);
+  }
+  for (const phase of result.phases || []) {
+    audio.match(phase.clearIds.length);
+    syncBoard(phase.grid);
+    await wait(210);
+  }
+  if (!S.run) return;
+  S.run.state = result.state;
+  syncBoard(result.state.grid, true);
+  keepLock();
+  updateHUD();
+  S.busy = false;
+  if (result.state.status === "won") return onWin();
+  if (result.state.status === "lost") return showLose();
+  maybeSpawn();
+}
+
+async function onSwap(r1, c1, r2, c2) {
+  if (!S.run || S.busy || S.question || S.modal) return;
+  if (r2 < 0 || c2 < 0 || r2 > 7 || c2 > 7) return;
+  const result = trySwap(S.run.state, r1, c1, r2, c2);
+  S.selected = null;
+  if (!result.ok) {
+    if (result.reason === "nomatch") audio.bad();
+    syncBoard(S.run.state.grid, true);
+    return;
+  }
+  S.run.movesUsed = (S.run.movesUsed || 0) + 1;
+  await playResult(result);
+}
+
+function selectTile(r, c) {
+  if (!S.run || S.busy || S.question) return;
+  const cell = S.run.state.grid[r][c];
+  if (S.run.lock && S.run.lock.cellId === cell.id) {
+    openQuestion();
+    return;
+  }
+  if (S.selected && S.selected.r === r && S.selected.c === c) {
+    S.selected = null;
+    syncBoard(S.run.state.grid, true);
+    return;
+  }
+  if (S.selected && Math.abs(S.selected.r - r) + Math.abs(S.selected.c - c) === 1) {
+    const from = S.selected;
+    S.selected = null;
+    onSwap(from.r, from.c, r, c);
+    return;
+  }
+  S.selected = { r, c };
+  audio.tap();
+  syncBoard(S.run.state.grid, true);
+}
+
+function maybeSpawn() {
+  if (!S.run || S.run.lock || S.run.movesUsed < 2 || S.run.state.status !== "playing" || S.run.state.movesLeft < 3) return;
+  if (Math.random() > 0.45) return;
+  const cells = S.run.state.grid.flat();
+  const cell = cells[Math.floor(Math.random() * cells.length)];
+  const power = ["bomb", "line", "color", "shuffle", "moves"][Math.floor(Math.random() * 5)];
+  S.run.lock = { cellId: cell.id, power };
+  placeLock();
+  toast(`A locked ${POWER_LABEL[power].toLowerCase()} appeared. Tap it!`);
+}
+
+function shuffle(list) {
+  const copy = [...list];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function openQuestion(forced, options = {}) {
+  if (!S.run || S.question) return;
+  const pool = questionsFor(S.run.level.skills, S.run.level.difficulties);
+  const fresh = pool.filter((q) => !S.run.used.has(q.id));
+  const allowed = forced && S.run.level.skills.includes(forced.skill) ? forced : null;
+  const source = fresh.length ? fresh : pool;
+  const q = allowed || source[Math.floor(Math.random() * source.length)];
+  S.run.used.add(q.id);
+  const choices = options.order === "given" ? [...(q.choices || [])] : shuffle(q.choices || []);
+  S.question = { q, power: S.run.lock?.power || "bomb", total: TIME_LIMIT[q.difficulty] * 1000, left: TIME_LIMIT[q.difficulty] * 1000, choices, draft: "", done: false, picked: null };
+  paintQuestion(false);
+  startTimer(() => resolvePlay(null));
+}
+
+function paintQuestion(mode) {
+  const host = document.getElementById("qcard");
+  if (!host || !S.question) return;
+  const power = POWER_LABEL[S.question.power] || "POWER-UP";
+  host.className = "qcard";
+  document.querySelector(".level-screen")?.classList.add("asking");
+  const explained = mode === "wrong" || mode === "correct";
+  host.innerHTML = `<h3>Solve to unlock the ${power}!</h3>${questionInner(S.question.q, explained, mode === "correct")}`;
+  if (S.run) requestAnimationFrame(() => S.run && syncBoard(S.run.state.grid, true));
+}
+
+function startTimer(onDone) {
+  stopTimer();
+  const bucket = () => (S.question ? S.question : S.review);
+  S.timer = setInterval(() => {
+    const item = bucket();
+    if (!item || item.phase === "explain" || item.done) return stopTimer();
+    item.left -= 100;
+    const timer = document.querySelector(".timer");
+    if (timer) {
+      const total = item.total;
+      const circ = 201;
+      const offset = circ * (1 - Math.max(0, item.left) / total);
+      const prog = timer.querySelector(".prog");
+      if (prog) prog.setAttribute("stroke-dashoffset", String(offset));
+      const label = timer.querySelector("b");
+      if (label) label.textContent = `${Math.max(0, Math.ceil(item.left / 1000))}s`;
+      timer.classList.toggle("warn", item.left / total < 0.45);
+      timer.classList.toggle("danger", item.left / total < 0.2);
+    }
+    if (item.left <= 0) onDone();
+  }, 100);
+}
+
+function canonAnswer(q, raw) {
+  let text = String(raw || "").trim().toLowerCase().replace(/,/g, "");
+  if (q.answerFormat === "integer") {
+    if (!/^-?\d+$/.test(text)) return text;
+    return String(Number(text));
+  }
+  if (q.answerFormat === "fraction") return text.replace(/\s*\/\s*/g, "/").replace(/\s+/g, " ").trim();
+  return text;
+}
+
+function resolvePlay(raw) {
+  if (!S.question || S.question.done) return;
+  S.question.done = true;
+  stopTimer();
+  const q = S.question.q;
+  const correct = raw != null && canonAnswer(q, raw) === q.answer;
+  const speedy = correct && S.question.left / S.question.total >= 0.5;
+  S.question.picked = raw;
+  const badges = noteAnswer(S.profile, q.skill, correct, speedy, false);
+  save();
+  if (correct) {
+    audio.good();
+    paintQuestion("correct");
+    const power = S.question.power;
+    setTimeout(async () => {
+      S.question = null;
+      const host = document.getElementById("qcard");
+      if (host) host.innerHTML = "";
+      document.querySelector(".level-screen")?.classList.remove("asking");
+      if (badges.length) toast(`Badge: ${BADGES.find((badge) => badge.id === badges[0]).name}`);
+      await activate(power);
+    }, 650);
+    return;
+  }
+  audio.bad();
+  paintQuestion("wrong");
+}
+
+async function activate(power) {
+  if (!S.run) return;
+  const state = S.run.state;
+  const pos = S.run.lock ? findCell(S.run.lock.cellId) : null;
+  S.run.lock = null;
+  placeLock();
+  if (power === "moves") {
+    S.run.state = grantMoves(state, 5);
+    updateHUD();
+    toast("+5 moves!");
+    return;
+  }
+  if (power === "shuffle") {
+    S.run.state = shuffleState(state);
+    syncBoard(S.run.state.grid);
+    toast("Shuffled!");
+    return;
+  }
+  if (!pos) return;
+  const ids = cellsInBurst(state, pos.r, pos.c, power);
+  await playResult(clearCells(state, ids));
+}
+
+function closeWrongPower() {
+  S.question = null;
+  if (S.run) {
+    S.run.lock = null;
+    placeLock();
+  }
+  const host = document.getElementById("qcard");
+  if (host) host.innerHTML = "";
+  document.querySelector(".level-screen")?.classList.remove("asking");
+  if (S.run) requestAnimationFrame(() => S.run && syncBoard(S.run.state.grid, true));
+  toast("The power-up fizzled.");
+}
+
+function onWin() {
+  audio.win();
+  const level = S.run.level;
+  const stars = starsFor(level, S.run.state);
+  const reward = grantLevel(S.profile, level, stars, S.run.state.score);
+  S.celebrate = { ...reward, level, score: S.run.state.score };
+  S.question = null;
+  S.run = null;
+  S.screen = "shop";
+  save();
+  submitBoard();
+  render();
+}
+
+function showLose() {
+  audio.lose();
+  const level = S.run.level;
+  overlay(`<div class="modal-back"><div class="modal"><h2>Out of moves</h2><p>${esc(S.profile.name)}, ${esc(level.name)} is still waiting. Your score was ${S.run.state.score.toLocaleString("en-US")}.</p><button class="btn pink wide" type="button" data-action="retry">Try again</button><button class="btn purple wide" type="button" data-action="give-up">Back to map</button></div></div>`);
+}
+
+function startLevel(id) {
+  const level = LEVELS.find((item) => item.id === id);
+  if (!level) return;
+  const levels = levelsIn(level.world);
+  const previous = levels.find((item) => item.n === level.n - 1);
+  if (previous && !(S.profile.levels[previous.id]?.stars > 0)) {
+    toast("Clear the earlier level first.");
+    return;
+  }
+  if (level.world === 2 && worldStars(S.profile, 1) < 8) {
+    toast("Earn 8 stars in Number Kingdom to open Fraction Forest.");
+    return;
+  }
+  S.run = { level, state: createState(level, (Date.now() + level.n * 97) >>> 0), used: new Set(), lock: null, movesUsed: 0 };
+  S.question = null;
+  S.selected = null;
+  S.celebrate = null;
+  S.screen = "level";
+  overlay("");
+  render();
+}
+
+function startReview(skillId) {
+  const skill = SKILLS.find((item) => item.id === skillId);
+  const pool = QUESTIONS.filter((q) => q.skill === skillId);
+  const queue = shuffle(pool).slice(0, 8);
+  S.review = { skill, queue, index: 0, phase: "ask", right: 0, choices: shuffle(queue[0].choices || []), draft: "", left: TIME_LIMIT[queue[0].difficulty] * 1000, total: TIME_LIMIT[queue[0].difficulty] * 1000, picked: null };
+  S.screen = "review";
+  render();
+}
+
+function answerReview(raw) {
+  const session = S.review;
+  if (!session || session.phase !== "ask") return;
+  stopTimer();
+  const q = session.queue[session.index];
+  const correct = raw != null && canonAnswer(q, raw) === q.answer;
+  session.picked = raw;
+  session.phase = "explain";
+  if (correct) session.right += 1;
+  const speedy = correct && session.left / session.total >= 0.5;
+  noteAnswer(S.profile, q.skill, correct, speedy, true);
+  if (correct) addReviewGem();
+  save();
+  if (correct) audio.good();
+  else audio.bad();
+  render();
+}
+
+function addReviewGem() {
+  S.profile.gems += 1;
+  S.profile.challenge.earned += 1;
+  if (S.profile.challenge.earned >= S.profile.challenge.goal) S.profile.challenge.done = true;
+}
+
+function nextReview() {
+  const session = S.review;
+  if (session.index + 1 >= session.queue.length) {
+    session.phase = "done";
+    collectBadges(S.profile);
+    save();
+    render();
+    return;
+  }
+  session.index += 1;
+  const q = session.queue[session.index];
+  session.phase = "ask";
+  session.choices = shuffle(q.choices || []);
+  session.draft = "";
+  session.picked = null;
+  session.total = TIME_LIMIT[q.difficulty] * 1000;
+  session.left = session.total;
+  render();
+}
+
+async function loadOnline() {
+  S.boardNote = "Loading the world board…";
+  try {
+    const result = await leaderboard.list(S.boardScope);
+    S.boardRows = result.rows || [];
+    S.boardNote = result.ok ? "" : (result.error || "Showing this device instead.");
+    if (!result.ok) S.boardTab = "device";
+  } catch (error) {
+    S.boardNote = "The world board did not answer. Showing this device.";
+    S.boardTab = "device";
+  }
+  if (S.screen === "board") render();
+}
+
+async function submitBoard() {
+  if (!S.profile || leaderboard.mode !== "supabase") return;
+  try {
+    await leaderboard.submit(S.profile);
+    save();
+  } catch (error) {
+    console.warn(error);
+  }
+}
+
+function typeKey(key) {
+  const bucket = S.question || (S.review && S.review.phase === "ask" ? S.review : null);
+  if (!bucket || bucket.done) return;
+  if (key === "back") bucket.draft = (bucket.draft || "").slice(0, -1);
+  else if (key === "clear") bucket.draft = "";
+  else if (key === "space") bucket.draft = `${bucket.draft || ""} `;
+  else if ((bucket.draft || "").length < 12) bucket.draft = `${bucket.draft || ""}${key}`;
+  const draft = document.querySelector(".draft");
+  if (draft) draft.textContent = bucket.draft || " ";
+}
+
+function go(screen) {
+  if (screen === "shop") S.profile.freshItem = null;
+  S.screen = screen;
+  if (screen !== "review") S.review = null;
+  if (screen !== "shop") S.celebrate = null;
+  overlay("");
+  save();
+  render();
+}
+
+function onClick(event) {
+  const tile = event.target.closest(".tile");
+  if (tile) return;
+  const choice = event.target.closest("[data-choice]");
+  if (choice && !choice.disabled) {
+    const index = Number(choice.dataset.choice);
+    if (S.question) resolvePlay(S.question.choices[index]);
+    else if (S.review) answerReview(S.review.choices[index]);
+    return;
+  }
+  const key = event.target.closest("[data-key]");
+  if (key) {
+    typeKey(key.dataset.key);
+    return;
+  }
+  const button = event.target.closest("[data-action]");
+  if (!button) return;
+  const action = button.dataset.action;
+  audio.tap();
+  if (action === "login") {
+    if (S.screen === "login") submitLogin();
+    else {
+      S.draftName = "";
+      S.draftPin = "";
+      S.draftPin2 = "";
+      S.formError = "";
+      S.profile = null;
+      S.screen = "login";
+      render();
+    }
+  } else if (action === "pick-name") {
+    S.draftName = button.dataset.name;
+    render();
+  } else if (action === "sound") {
+    audio.toggle();
+    render();
+  } else if (action === "map") go("map");
+  else if (action === "shop") go("shop");
+  else if (action === "profile") go("profile");
+  else if (action === "help") go("help");
+  else if (action === "cert") go("cert");
+  else if (action === "review") {
+    S.review = null;
+    go("review");
+  } else if (action === "board") {
+    S.screen = "board";
+    S.boardNote = "";
+    render();
+  } else if (action === "board-tab") {
+    S.boardTab = button.dataset.tab;
+    S.boardRows = [];
+    S.boardNote = "";
+    render();
+  } else if (action === "board-scope") {
+    S.boardScope = button.dataset.scope;
+    S.boardRows = [];
+    render();
+  } else if (action === "world") {
+    const world = Number(button.dataset.world);
+    if (world === 2 && worldStars(S.profile, 1) < 8) {
+      toast("Earn 8 stars in Number Kingdom to open Fraction Forest.");
+      return;
+    }
+    S.world = world;
+    render();
+  } else if (action === "level") startLevel(button.dataset.id);
+  else if (action === "leave") {
+    overlay(`<div class="modal-back"><div class="modal"><h2>Leave this level?</h2><p>Your moves on this try will not be saved.</p><button class="btn pink wide" type="button" data-action="give-up">Leave</button><button class="btn purple wide" type="button" data-action="stay">Keep playing</button></div></div>`);
+  } else if (action === "stay") overlay("");
+  else if (action === "give-up") {
+    S.run = null;
+    S.question = null;
+    go("map");
+  } else if (action === "retry") startLevel(S.run.level.id);
+  else if (action === "close-tutorial") {
+    S.profile.tutorial = true;
+    save();
+    overlay("");
+  } else if (action === "hint") {
+    if (!S.run || S.busy || S.question) return;
+    const move = hint(S.run.state);
+    if (!move) return toast("No move found. A shuffle would help.");
+    S.selected = { r: move.r1, c: move.c1 };
+    syncBoard(S.run.state.grid, true);
+    toast("Try the glowing candy.");
+  } else if (action === "show-me") {
+    if (S.question) resolvePlay("__show__");
+    else if (S.review) answerReview("__show__");
+  } else if (action === "next-explain") {
+    if (S.question) closeWrongPower();
+    else nextReview();
+  } else if (action === "submit-number") {
+    if (S.question) resolvePlay(S.question.draft);
+    else if (S.review) answerReview(S.review.draft);
+  } else if (action === "tab") {
+    S.shopTab = button.dataset.tab;
+    render();
+  } else if (action === "base") {
+    S.draftBase = button.dataset.base === "boy" ? "boy" : "girl";
+    render();
+  } else if (action === "base-equip") {
+    S.profile.avatar.base = button.dataset.base === "boy" ? "boy" : "girl";
+    save();
+    render();
+  } else if (action === "skin") {
+    S.profile.avatar.skin = button.dataset.skin;
+    save();
+    render();
+  } else if (action === "item") {
+    const item = ITEMS.find((entry) => entry.id === button.dataset.id);
+    const result = buyItem(S.profile, item);
+    save();
+    render();
+    if (!result.ok) toast(`You need ${item.price - S.profile.gems} more gems.`);
+    else if (!result.equipped) toast(`${item.name} is yours!`);
+  } else if (action === "practice") startReview(button.dataset.skill);
+  else if (action === "close-tutorial") overlay("");
+}
+
+function onInput(event) {
+  const field = event.target.closest("[data-bind]");
+  if (!field) return;
+  S[field.dataset.bind] = field.value;
+}
+
+function submitLogin() {
+  const name = cleanName(S.draftName);
+  if (!kindName(name)) {
+    S.formError = "Please pick a kind name, 2 to 16 letters.";
+    render();
+    return;
+  }
+  const existing = Object.values(S.db.profiles).find((profile) => profile.name.toLowerCase() === name.toLowerCase());
+  if (existing) {
+    if (hashPin(S.draftPin, existing.id) !== existing.pinHash) {
+      S.formError = "That PIN does not match. Try again.";
+      render();
+      return;
+    }
+    enter(existing);
+    return;
+  }
+  if (!/^\d{4}$/.test(S.draftPin) || S.draftPin !== S.draftPin2) {
+    S.formError = "New explorers need a 4-digit PIN, typed twice.";
+    render();
+    return;
+  }
+  const profile = createProfile(name, S.draftPin, S.draftBase);
+  S.db.profiles[profile.id] = profile;
+  enter(profile);
+}
+
+function enter(profile) {
+  S.profile = profile;
+  S.db.currentId = profile.id;
+  S.firstVisit = profile.visits === 0;
+  profile.visits += 1;
+  S.formError = "";
+  S.screen = "greet";
+  save();
+  render();
+}
+
+function boot() {
+  const app = document.getElementById("app");
+  document.addEventListener("click", onClick);
+  app.addEventListener("input", onInput);
+  app.addEventListener("pointerdown", (event) => {
+    audio.unlock();
+    const tile = event.target.closest(".tile");
+    if (!tile || S.screen !== "level" || S.busy || S.question) return;
+    S.pointer = { id: event.pointerId, x: event.clientX, y: event.clientY, r: Number(tile.dataset.r), c: Number(tile.dataset.c) };
+  });
+  app.addEventListener("pointerup", (event) => {
+    if (!S.pointer || event.pointerId !== S.pointer.id) return;
+    const start = S.pointer;
+    S.pointer = null;
+    const dx = event.clientX - start.x;
+    const dy = event.clientY - start.y;
+    if (Math.hypot(dx, dy) < 18) selectTile(start.r, start.c);
+    else {
+      const horizontal = Math.abs(dx) > Math.abs(dy);
+      const dr = horizontal ? 0 : Math.sign(dy);
+      const dc = horizontal ? Math.sign(dx) : 0;
+      onSwap(start.r, start.c, start.r + dr, start.c + dc);
+    }
+  });
+  window.addEventListener("resize", () => {
+    if (S.screen === "level" && S.run) syncBoard(S.run.state.grid, true);
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && S.screen === "login") {
+      submitLogin();
+      return;
+    }
+    const bucket = S.question || (S.review?.phase === "ask" ? S.review : null);
+    if (!bucket) return;
+    const q = bucket.q || bucket.queue[bucket.index];
+    if (!q || q.type !== "numeric") return;
+    if (/^\d$/.test(event.key)) typeKey(event.key);
+    if (event.key === "/" && q.answerFormat === "fraction") typeKey("/");
+    if (event.key === "Backspace") typeKey("back");
+    if (event.key === "Enter") {
+      if (S.question) resolvePlay(S.question.draft);
+      else answerReview(S.review.draft);
+    }
+  });
+  if (location.search.includes("shot=1")) window.__CMQ = shotAPI();
+  render();
+}
+
+function shotAPI() {
+  return {
+    login(name = "Maya") {
+      let profile = Object.values(S.db.profiles).find((item) => item.name === name);
+      if (!profile) {
+        profile = createProfile(name, "1234");
+        S.db.profiles[profile.id] = profile;
+      }
+      enter(profile);
+    },
+    goto(screen) {
+      S.screen = screen;
+      if (screen !== "review") S.review = null;
+      render();
+    },
+    open(id = "nk-1") { startLevel(id); },
+    ask() {
+      if (S.screen !== "level") startLevel("nk-1");
+      S.run.lock = { cellId: S.run.state.grid[3][3].id, power: "bomb" };
+      S.question = null;
+      openQuestion();
+    },
+    miss() {
+      if (!S.question) this.ask();
+      resolvePlay("1");
+    },
+    win() {
+      if (S.screen !== "level") startLevel("nk-1");
+      S.run.state.score = S.run.level.goal.target;
+      S.run.state.movesLeft = 8;
+      S.run.state.status = "won";
+      onWin();
+    },
+    setGems(n) {
+      S.profile.gems = n;
+      save();
+      render();
+    },
+    practice(skill = "addition") { startReview(skill); },
+    async play() {
+      if (S.screen !== "level") startLevel("nk-1");
+      const move = hint(S.run.state);
+      if (!move) return 0;
+      await onSwap(move.r1, move.c1, move.r2, move.c2);
+      return S.run ? S.run.state.score : "over";
+    },
+  };
+}
+
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+else boot();
