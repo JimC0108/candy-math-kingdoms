@@ -1,5 +1,5 @@
 import { LEVELS } from "./levels.js";
-import { DEFAULT_AVATAR, DEFAULT_OWNED, ITEMS, itemById } from "./chibi.js";
+import { DEFAULT_AVATAR, DEFAULT_OWNED, ITEMS, itemById, wearField } from "./chibi.js";
 
 const KEY = "cmq-profiles-v1";
 
@@ -53,11 +53,46 @@ export function isoWeek(date) {
   return `${d.getUTCFullYear()}-W${String(week).padStart(2, "0")}`;
 }
 
+const HATS = new Set(["none", "starlight", "kitty", "galaxy", "frog", "red", "cap"]);
+const OUTFITS = new Set(["explorer", "star", "knight", "forest", "rainbow", "pink"]);
+const SHOES = new Set(["sneakers", "boots", "sparkle", "star"]);
+const HAIR_ACC = new Set(["crown", "flower", "bow"]);
+const PETS = new Set(["none", "puppy", "kitty", "bird", "dragon"]);
+
+export function migrateProfile(profile) {
+  const saved = profile.avatar || {};
+  const next = {
+    ...DEFAULT_AVATAR,
+    base: saved.base === "boy" ? "boy" : "girl",
+    hat: HATS.has(saved.hat) ? saved.hat : "none",
+    outfit: OUTFITS.has(saved.outfit) ? saved.outfit : "explorer",
+    shoes: SHOES.has(saved.shoes) ? saved.shoes : "sneakers",
+    neck: saved.neck === "scarf" ? "scarf" : "none",
+    face: saved.face === "glasses" ? "glasses" : "none",
+    hair: HAIR_ACC.has(saved.hair) ? saved.hair : "none",
+    hand: saved.hand === "wand" ? "wand" : "none",
+    pet: PETS.has(saved.pet) ? saved.pet : "none",
+    background: saved.background || "meadow",
+  };
+  const alreadySplit = saved.neck || saved.face || saved.hand || saved.shoes || HAIR_ACC.has(saved.hair);
+  if (!alreadySplit && saved.accessory && saved.accessory !== "none") {
+    if (saved.accessory === "scarf") next.neck = "scarf";
+    else if (saved.accessory === "glasses") next.face = "glasses";
+    else if (saved.accessory === "wand") next.hand = "wand";
+    else if (HAIR_ACC.has(saved.accessory)) next.hair = saved.accessory;
+  }
+  profile.avatar = next;
+  const owned = new Set(profile.owned || []);
+  for (const id of DEFAULT_OWNED) owned.add(id);
+  profile.owned = [...owned];
+}
+
 export function loadDB() {
   try {
     const parsed = JSON.parse(localStorage.getItem(KEY) || "");
     if (!parsed || typeof parsed !== "object") return { profiles: {}, currentId: null };
     parsed.profiles ||= {};
+    for (const profile of Object.values(parsed.profiles)) migrateProfile(profile);
     return parsed;
   } catch {
     return { profiles: {}, currentId: null };
@@ -197,7 +232,7 @@ function bumpWeek(profile, delta) {
 }
 
 function rewardItem(profile) {
-  const choices = ITEMS.filter((item) => item.painted && item.price > 0 && !profile.owned.includes(item.id));
+  const choices = ITEMS.filter((item) => item.painted && !item.retired && item.price > 0 && !profile.owned.includes(item.id));
   if (!choices.length) return null;
   return choices[Math.floor(Math.random() * choices.length)];
 }
@@ -210,9 +245,9 @@ export function grantLevel(profile, level, stars, score) {
   let bonusGems = 0;
   if (stars > 0 && !prev.rewarded) {
     item = rewardItem(profile);
-    if (item) {
+      if (item) {
       profile.owned.push(item.id);
-      profile.avatar[item.slot] = item.key;
+      applyItem(profile, item);
       profile.lastUnlock = item.id;
       profile.freshItem = item.id;
     } else {
@@ -250,15 +285,27 @@ export function noteAnswer(profile, skill, correct, speedy, review = false) {
   return collectBadges(profile);
 }
 
+export function applyItem(profile, item) {
+  if (!item || item.retired) return;
+  if (item.id === "acc-none") {
+    profile.avatar.neck = "none";
+    profile.avatar.face = "none";
+    profile.avatar.hair = "none";
+    profile.avatar.hand = "none";
+    return;
+  }
+  profile.avatar[wearField(item)] = item.key;
+}
+
 export function buyItem(profile, item) {
   if (profile.owned.includes(item.id)) {
-    profile.avatar[item.slot] = item.key;
+    applyItem(profile, item);
     return { ok: true, equipped: true };
   }
   if (profile.gems < item.price) return { ok: false, reason: "gems" };
   profile.gems -= item.price;
   profile.owned.push(item.id);
-  profile.avatar[item.slot] = item.key;
+  applyItem(profile, item);
   profile.stats.bought += 1;
   const badges = collectBadges(profile);
   return { ok: true, badges };
@@ -266,12 +313,12 @@ export function buyItem(profile, item) {
 
 export function equipItem(profile, item) {
   if (!profile.owned.includes(item.id)) return false;
-  profile.avatar[item.slot] = item.key;
+  applyItem(profile, item);
   return true;
 }
 
 export function nextPrize(profile) {
-  return ITEMS.filter((item) => item.painted && item.price > 0 && !profile.owned.includes(item.id)).sort((a, b) => a.price - b.price)[0] || null;
+  return ITEMS.filter((item) => item.painted && !item.retired && item.price > 0 && !profile.owned.includes(item.id)).sort((a, b) => a.price - b.price)[0] || null;
 }
 
 export function mastery(profile, skill) {
