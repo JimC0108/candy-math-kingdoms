@@ -1,0 +1,46 @@
+# Deploys the repository root to GitHub Pages on every push to main.
+# index.html is the single-file game, so the site root is the game.
+name: Deploy GitHub Pages
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v6
+        with:
+          # Ask GitHub to turn Pages on when it is off. The default
+          # GITHUB_TOKEN cannot create a Pages site, so a new repository
+          # still needs Settings → Pages → Source: GitHub Actions once.
+          enablement: true
+
+      - name: Upload site
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: .
+          include-hidden-files: true
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
