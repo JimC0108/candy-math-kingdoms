@@ -1,7 +1,7 @@
 import { QUESTIONS, SKILLS, TIME_LIMIT, questionsFor, displayChoice } from "./questions.js";
 import { LEVELS, WORLDS, worldById, levelsIn, starsFor, candyName } from "./levels.js";
 import { createState, trySwap, clearCells, cellsInBurst, shuffleState, grantMoves, hint } from "./match3.js";
-import { chibiSVG, ITEMS, TABS, itemsIn, spriteURL } from "./chibi.js";
+import { chibiSVG, ITEMS, TABS, itemsIn, spriteURL, wearField } from "./chibi.js";
 import { figureSVG } from "./figures.js";
 import { createAudio } from "./audio.js";
 import { LEADERBOARD_CONFIG } from "./leaderboard.config.js";
@@ -18,7 +18,7 @@ const S = {
   db: loadDB(),
   profile: null,
   world: 1,
-  shopTab: "hair",
+  shopTab: "hat",
   boardScope: "all",
   boardTab: "device",
   boardRows: [],
@@ -164,8 +164,8 @@ function loginHTML() {
     <div class="card">
       <p class="base-label">Pick your explorer</p>
       <div class="bases">
-        <button type="button" data-action="base" data-base="girl" class="${S.draftBase === "girl" ? "on" : ""}"><img src="${spriteURL("chibi-girl.png")}" alt=""><span>Girl</span></button>
-        <button type="button" data-action="base" data-base="boy" class="${S.draftBase === "boy" ? "on" : ""}"><img src="${spriteURL("chibi-boy.png")}" alt=""><span>Boy</span></button>
+        <button type="button" data-action="base" data-base="girl" class="${S.draftBase === "girl" ? "on" : ""}">${chibiSVG({ base: "girl" }, 72)}<span>Girl</span></button>
+        <button type="button" data-action="base" data-base="boy" class="${S.draftBase === "boy" ? "on" : ""}">${chibiSVG({ base: "boy" }, 72)}<span>Boy</span></button>
       </div>
       <label for="name">Name</label>
       <input id="name" type="text" maxlength="16" autocomplete="nickname" value="${esc(S.draftName)}" data-bind="draftName" placeholder="Your first name">
@@ -240,29 +240,31 @@ function topbar() {
   return `<header class="topbar">${playerChip(S.profile)}<span class="spacer"></span><button class="icon-btn" type="button" data-action="board" aria-label="Leaderboard">🏆</button>${soundButton()}</header>`;
 }
 
+function itemEquipped(profile, item) {
+  if (item.id === "acc-none") return ["neck", "face", "hair", "hand"].every((slot) => profile.avatar[slot] === "none");
+  return profile.avatar[wearField(item)] === item.key;
+}
+
 function shopHTML() {
   const profile = S.profile;
-  const tab = S.shopTab;
+  const tab = TABS.some((item) => item.id === S.shopTab) ? S.shopTab : "hat";
   const items = itemsIn(tab);
   const reward = S.celebrate;
   const banner = reward ? `<div class="ribbon celebrate-sparkle">Level Complete!</div><p class="win-line"><strong>Great job, ${esc(profile.name)}!</strong> You got ${reward.gems} gems${reward.item ? ` + ${esc(reward.item.name)}!` : "!"}${reward.rankUp ? ` New rank: ${esc(reward.rank.name)}!` : ""}</p><p>${"★".repeat(reward.stars)}${"☆".repeat(3 - reward.stars)} · ${esc(reward.level.name)}</p>` : "";
-  const cards = tab === "hair"
-    ? [
-        { id: "base-girl", name: "Wavy Brown", base: "girl", owned: true, equipped: profile.avatar.base !== "boy", art: spriteURL("chibi-girl.png") },
-        { id: "base-boy", name: "Messy Dark", base: "boy", owned: true, equipped: profile.avatar.base === "boy", art: spriteURL("chibi-boy.png") },
-      ]
-    : items.filter((item) => item.painted).map((item) => ({
-        id: item.id,
-        name: item.name,
-        owned: profile.owned.includes(item.id),
-        equipped: profile.avatar[item.slot] === item.key,
-        price: item.price,
-        art: spriteURL(item.card || `${item.id}.png`),
-        fresh: profile.freshItem === item.id,
-      }));
+  const cards = items.filter((item) => !item.retired && (item.slot !== "background" || item.painted)).map((item) => ({
+    id: item.id,
+    name: item.name,
+    owned: profile.owned.includes(item.id),
+    equipped: itemEquipped(profile, item),
+    price: item.price,
+    art: item.card || item.id === "acc-none" || item.id === "pet-none" ? (item.card ? spriteURL(item.card) : "") : spriteURL(`${item.id}.png`),
+    fresh: profile.freshItem === item.id,
+  }));
+  const bases = ["girl", "boy"].map((base) => `<button type="button" data-action="base-equip" data-base="${base}" class="${(profile.avatar.base === "boy" ? "boy" : "girl") === base ? "on" : ""}">${chibiSVG({ ...profile.avatar, base }, 72)}<span>${base === "girl" ? "Girl" : "Boy"}</span></button>`).join("");
   return `${topbar()}<section class="sheet shop-head ${reward ? "just-won" : ""}">
     ${banner}
     ${chibiSVG(profile.avatar, reward ? 220 : 170, { scene: true })}
+    <div class="bases">${bases}</div>
     <div class="name-tag">${esc(profile.name)}</div>
     <div class="rank-pill">${esc(rankOf(profile).name)}</div>
     <div class="total-row" style="font-size:28px">${gemSVG(28)} ${profile.gems}</div>
@@ -270,7 +272,7 @@ function shopHTML() {
     <div class="shop-grid">${cards.map((item) => `<button class="item-card ${item.owned ? "owned" : "locked"} ${item.equipped ? "equipped" : ""}" type="button" data-action="${item.base ? "base-equip" : "item"}" data-id="${item.id}" data-base="${item.base || ""}">
         ${item.fresh ? `<span class="new-flag">NEW!</span>` : ""}
         ${item.owned ? `<span class="check">✓</span>` : ""}
-        <img class="item-icon" src="${item.art}" alt="">
+        ${item.art ? `<img class="item-icon" src="${item.art}" alt="">` : `<span class="item-icon item-none">None</span>`}
         <span class="item-name">${esc(item.name)}</span>
         ${item.owned || item.base ? "" : `<span class="price">🔒 ${item.price} ${gemSVG(14)}</span>`}
       </button>`).join("")}</div>
@@ -1123,6 +1125,22 @@ function shotAPI() {
     },
     setGems(n) {
       S.profile.gems = n;
+      save();
+      render();
+    },
+    wear(partial) {
+      Object.assign(S.profile.avatar, partial);
+      save();
+      render();
+    },
+    prize(id, base) {
+      const item = findItem(id);
+      if (base) S.profile.avatar.base = base === "boy" ? "boy" : "girl";
+      if (item && !S.profile.owned.includes(item.id)) S.profile.owned.push(item.id);
+      if (item) buyItem(S.profile, item);
+      S.celebrate = { gems: 30, item, stars: 3, rank: rankOf(S.profile), rankUp: false, level: { name: "Triangle Trail" } };
+      S.screen = "shop";
+      S.shopTab = item ? item.slot : "hat";
       save();
       render();
     },
