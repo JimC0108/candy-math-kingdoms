@@ -1,7 +1,7 @@
 import { QUESTIONS, SKILLS, TIME_LIMIT, questionsFor, displayChoice } from "./questions.js";
 import { LEVELS, WORLDS, worldById, levelsIn, starsFor, candyName } from "./levels.js";
 import { createState, trySwap, clearCells, cellsInBurst, shuffleState, grantMoves, hint } from "./match3.js";
-import { chibiSVG, ITEMS, TABS, itemsIn, spriteURL, wearField } from "./chibi.js";
+import { chibiSVG, ITEMS, TABS, itemsIn, sceneFile, spriteURL, wearField } from "./chibi.js";
 import { figureSVG } from "./figures.js";
 import { createAudio } from "./audio.js";
 import { LEADERBOARD_CONFIG } from "./leaderboard.config.js";
@@ -88,8 +88,14 @@ function powerArt(kind) {
 
 const POWER_LABEL = { bomb: "BOMB", line: "LINE CLEAR", color: "COLOR BOMB", shuffle: "SHUFFLE", moves: "EXTRA MOVES" };
 
+let storageWarned = false;
+
 function save() {
-  saveDB(S.db);
+  if (saveDB(S.db) || storageWarned) return;
+  storageWarned = true;
+  const el = document.getElementById("toast");
+  if (!el) return;
+  toast("Progress can't be saved in this browser mode.");
 }
 
 function toast(message) {
@@ -127,7 +133,9 @@ function gemPanel(profile) {
   const prize = nextPrize(profile);
   const away = prize ? Math.max(0, prize.price - profile.gems) : 0;
   const unlock = findItem(profile.lastUnlock);
+  const challengeStart = profile.challenge.start;
   const challenge = challengeView(profile);
+  if (profile.challenge.start !== challengeStart) save();
   const pct = Math.min(100, Math.round((challenge.earned / challenge.goal) * 100));
   const art = unlock ? chibiSVG({ ...profile.avatar, [unlock.slot]: unlock.key }, 92) : chestSVG();
   return `<aside class="gem-panel">
@@ -158,7 +166,8 @@ function gemPanel(profile) {
 
 function loginHTML() {
   const profiles = Object.values(S.db.profiles);
-  return `<section class="login">
+  const picture = spriteURL(sceneFile("world", 1));
+  return `<section class="login scene-page" style="background-image:url('${picture}')">
     <div class="title-block"><div class="ribbon">Candy Math Kingdoms</div><h1>Who's playing?</h1><p>Grade 4 math, match-3 style. Saved on this device.</p></div>
     ${profiles.length ? `<div class="profile-list">${profiles.map((profile) => `<button class="profile-pick ${S.draftName === profile.name ? "selected" : ""}" type="button" data-action="pick-name" data-name="${esc(profile.name)}">${chibiSVG(profile.avatar, 54)}<span><strong>${esc(profile.name)}</strong><br><small>${esc(rankOf(profile).name)}</small></span></button>`).join("")}</div>` : ""}
     <div class="card">
@@ -182,7 +191,8 @@ function loginHTML() {
 function greetHTML() {
   const profile = S.profile;
   const hello = S.firstVisit ? "Welcome" : "Welcome back";
-  return `<section class="greet card">${chibiSVG(profile.avatar, 180, { scene: true })}
+  const picture = spriteURL(sceneFile(profile.avatar.background, S.world));
+  return `<section class="greet card scene-page" style="background-image:url('${picture}')">${chibiSVG(profile.avatar, 180, { scene: true, world: S.world })}
     <h1>${hello}, ${esc(profile.name)}!</h1>
     <p class="rank-pill">${esc(rankOf(profile).name)}</p>
     <p>${S.firstVisit ? "This explorer is yours. Win levels, earn gems, and dress them up." : "Your stars, gems, and outfit were waiting here."}</p>
@@ -208,6 +218,7 @@ function mapHTML() {
     return `<button class="node ${colors[index % 3]} ${level.id === current.id ? "current" : ""} ${open ? "" : "locked"}" style="left:${x}%;top:${y}%" type="button" data-action="level" data-id="${level.id}" aria-label="${esc(level.name)}">${open ? level.n : "🔒"}${stars ? starRow : ""}</button>`;
   }).join("");
   const hero = NODES[current.n - 1];
+  const picture = spriteURL(sceneFile(profile.avatar.background, S.world));
   return `${topbar()}
     <div class="map-layout">
       <div>
@@ -216,7 +227,7 @@ function mapHTML() {
           <button class="ribbon wood ${S.world === 2 ? "" : "alt"} ${unlockedWorld ? "" : "locked"}" type="button" data-action="world" data-world="2"><span>World 2: Fraction Forest<small>${unlockedWorld ? "Term 2 · MDAS, measures, and fractions" : "Locked · earn 8 stars in Number Kingdom"}</small></span></button>
           ${unlockedWorld ? "" : `<div class="chain-lock" aria-hidden="true"><svg viewBox="0 0 200 54" width="168" height="46"><path d="M6 28h70M124 28h70" stroke="#c5ccd6" stroke-width="7" stroke-linecap="round"/><path d="M14 28c0-10 10-10 10 0M32 28c0-10 10-10 10 0M50 28c0-10 10-10 10 0M138 28c0-10 10-10 10 0M156 28c0-10 10-10 10 0" fill="none" stroke="#eef2f7" stroke-width="3"/><rect x="78" y="16" width="44" height="30" rx="6" fill="#f4f7fb" stroke="#4a2d66" stroke-width="3"/><path d="M90 18v-7a10 10 0 0 1 20 0v7" fill="none" stroke="#4a2d66" stroke-width="3.5"/><circle cx="100" cy="31" r="4" fill="#4a2d66"/></svg></div>`}
         </div>
-        <div class="scene world-${S.world}">
+        <div class="scene" style="background-image:url('${picture}')">
           <svg class="scene-art" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
             <path d="${d}" fill="none" stroke="rgba(120,70,20,.35)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
             <path d="${d}" fill="none" stroke="#fff6d8" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
@@ -251,19 +262,27 @@ function shopHTML() {
   const items = itemsIn(tab);
   const reward = S.celebrate;
   const banner = reward ? `<div class="ribbon celebrate-sparkle">Level Complete!</div><p class="win-line"><strong>Great job, ${esc(profile.name)}!</strong> You got ${reward.gems} gems${reward.item ? ` + ${esc(reward.item.name)}!` : "!"}${reward.rankUp ? ` New rank: ${esc(reward.rank.name)}!` : ""}</p><p>${"★".repeat(reward.stars)}${"☆".repeat(3 - reward.stars)} · ${esc(reward.level.name)}</p>` : "";
-  const cards = items.filter((item) => !item.retired && (item.slot !== "background" || item.painted)).map((item) => ({
-    id: item.id,
-    name: item.name,
-    owned: profile.owned.includes(item.id),
-    equipped: itemEquipped(profile, item),
-    price: item.price,
-    art: item.card || item.id === "acc-none" || item.id === "pet-none" ? (item.card ? spriteURL(item.card) : "") : spriteURL(`${item.id}.png`),
-    fresh: profile.freshItem === item.id,
-  }));
+  const cards = items.filter((item) => !item.retired).map((item) => {
+    const art = item.slot === "background"
+      ? spriteURL(item.file || sceneFile("world", S.world))
+      : item.card ? spriteURL(item.card) : item.id === "acc-none" || item.id === "pet-none" ? "" : spriteURL(`${item.id}.png`);
+    const need = item.price > 0 && !profile.owned.includes(item.id) ? Math.max(0, item.price - profile.gems) : 0;
+    return {
+      id: item.id,
+      name: item.name,
+      owned: profile.owned.includes(item.id),
+      equipped: itemEquipped(profile, item),
+      price: item.price,
+      art,
+      thumb: item.slot === "background",
+      need,
+      fresh: profile.freshItem === item.id,
+    };
+  });
   const bases = ["girl", "boy"].map((base) => `<button type="button" data-action="base-equip" data-base="${base}" class="${(profile.avatar.base === "boy" ? "boy" : "girl") === base ? "on" : ""}">${chibiSVG({ ...profile.avatar, base }, 72)}<span>${base === "girl" ? "Girl" : "Boy"}</span></button>`).join("");
   return `${topbar()}<section class="sheet shop-head ${reward ? "just-won" : ""}">
     ${banner}
-    ${chibiSVG(profile.avatar, reward ? 220 : 170, { scene: true })}
+    ${chibiSVG(profile.avatar, reward ? 220 : 170, { scene: true, world: S.world })}
     <div class="bases">${bases}</div>
     <div class="name-tag">${esc(profile.name)}</div>
     <div class="rank-pill">${esc(rankOf(profile).name)}</div>
@@ -272,9 +291,9 @@ function shopHTML() {
     <div class="shop-grid">${cards.map((item) => `<button class="item-card ${item.owned ? "owned" : "locked"} ${item.equipped ? "equipped" : ""}" type="button" data-action="${item.base ? "base-equip" : "item"}" data-id="${item.id}" data-base="${item.base || ""}">
         ${item.fresh ? `<span class="new-flag">NEW!</span>` : ""}
         ${item.owned ? `<span class="check">✓</span>` : ""}
-        ${item.art ? `<img class="item-icon" src="${item.art}" alt="">` : `<span class="item-icon item-none">None</span>`}
+        ${item.art ? `<img class="item-icon${item.thumb ? " bg-thumb" : ""}" src="${item.art}" alt="">` : `<span class="item-icon item-none">None</span>`}
         <span class="item-name">${esc(item.name)}</span>
-        ${item.owned || item.base ? "" : `<span class="price">🔒 ${item.price} ${gemSVG(14)}</span>`}
+        ${item.owned || item.base ? "" : `<span class="price">🔒 ${item.price} ${gemSVG(14)}</span>${item.need ? `<small class="need-gems">Need ${item.need} more gems</small>` : ""}`}
       </button>`).join("")}</div>
   </section>${dock("shop")}`;
 }
@@ -283,8 +302,9 @@ function profileHTML() {
   const profile = S.profile;
   const rank = rankOf(profile);
   const stars = worldStars(profile, 1) + worldStars(profile, 2);
-  return `${topbar()}<section class="sheet" style="text-align:center">
-    ${chibiSVG(profile.avatar, 160, { scene: true })}
+  const picture = spriteURL(sceneFile(profile.avatar.background, S.world));
+  return `${topbar()}<section class="sheet scene-page" style="text-align:center;background-image:url('${picture}')">
+    ${chibiSVG(profile.avatar, 160, { scene: true, world: S.world })}
     <div class="name-tag">${esc(profile.name)}</div>
     <p class="rank-pill">${esc(rank.name)}</p>
     <p>${esc(rank.next)}</p>
@@ -360,7 +380,9 @@ function helpHTML() {
 
 function certHTML() {
   const profile = S.profile;
+  const challengeStart = profile.challenge.start;
   const challenge = challengeView(profile);
+  if (profile.challenge.start !== challengeStart) save();
   const ready = challenge.done || profile.badges.includes("gem-certificate");
   return `${topbar()}<section class="sheet">${ready ? `<article class="cert"><p>Candy Math Kingdoms</p><h1>Gem Challenge Certificate</h1><p>This certifies that</p><h2>${esc(profile.name)}</h2><p>rank ${esc(rankOf(profile).name)}, contributed ${challenge.earned.toLocaleString("en-US")} gems toward the ${challenge.goal.toLocaleString("en-US")} gem challenge.</p></article>` : `<h1>Certificate</h1><p>${esc(profile.name)}, the certificate unlocks at ${challenge.goal.toLocaleString("en-US")} gems in one challenge. You have contributed ${challenge.earned}.</p>`}<button class="btn purple wide" type="button" data-action="map">Back to the map</button></section>${dock("map")}`;
 }
@@ -399,7 +421,8 @@ function questionInner(q, explained, auto = false) {
 function levelHTML() {
   const level = S.run.level;
   const world = worldById(level.world);
-  return `<section class="level-screen candy-stage">
+  const picture = spriteURL(sceneFile(S.profile.avatar.background, level.world));
+  return `<section class="level-screen candy-stage" style="background-image:url('${picture}')"><div class="scene-wash"></div>
     <header class="level-top">${playerChip(S.profile)}<div class="ribbon level-title">${esc(world.name)} - Level ${level.n}</div><span class="gem-count">${gemSVG(22)} <b data-gems>${S.profile.gems}</b></span>${soundButton()}</header>
     <div class="hud"><div class="moves-pill">MOVES LEFT<b data-moves>${S.run.state.movesLeft}</b></div><div class="goal-pill"><small>${esc(level.goal.label)}</small><div class="bar"><span data-goal-bar></span></div><b data-goal></b></div></div>
     <p style="text-align:center;margin:4px 0;font-weight:700">${esc(level.name)} · ${esc(level.blurb)}</p>
@@ -900,15 +923,7 @@ function onClick(event) {
   audio.tap();
   if (action === "login") {
     if (S.screen === "login") submitLogin();
-    else {
-      S.draftName = "";
-      S.draftPin = "";
-      S.draftPin2 = "";
-      S.formError = "";
-      S.profile = null;
-      S.screen = "login";
-      render();
-    }
+    else switchPlayer();
   } else if (action === "pick-name") {
     S.draftName = button.dataset.name;
     render();
@@ -1031,6 +1046,28 @@ function submitLogin() {
   enter(profile);
 }
 
+function switchPlayer() {
+  S.draftName = "";
+  S.draftPin = "";
+  S.draftPin2 = "";
+  S.formError = "";
+  S.profile = null;
+  S.run = null;
+  S.question = null;
+  S.review = null;
+  S.db.currentId = null;
+  S.screen = "login";
+  save();
+  render();
+}
+
+function rememberThisDevice() {
+  if (S.db.persistAsked) return;
+  S.db.persistAsked = true;
+  const storage = navigator.storage;
+  if (storage && typeof storage.persist === "function") storage.persist().catch(() => {});
+}
+
 function enter(profile) {
   S.profile = profile;
   S.db.currentId = profile.id;
@@ -1038,8 +1075,16 @@ function enter(profile) {
   profile.visits += 1;
   S.formError = "";
   S.screen = "greet";
+  rememberThisDevice();
   save();
   render();
+}
+
+function resumeSession() {
+  const profile = S.db.currentId && S.db.profiles[S.db.currentId];
+  if (!profile) return;
+  S.profile = profile;
+  S.screen = "map";
 }
 
 function boot() {
@@ -1086,7 +1131,13 @@ function boot() {
       else answerReview(S.review.draft);
     }
   });
+  const persist = () => save();
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") persist();
+  });
+  window.addEventListener("pagehide", persist);
   if (location.search.includes("shot=1")) window.__CMQ = shotAPI();
+  resumeSession();
   render();
 }
 

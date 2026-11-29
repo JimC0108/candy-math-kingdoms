@@ -1,5 +1,5 @@
 import { LEVELS } from "./levels.js";
-import { DEFAULT_AVATAR, DEFAULT_OWNED, ITEMS, itemById, wearField } from "./chibi.js";
+import { DEFAULT_AVATAR, DEFAULT_OWNED, ITEMS, SCENES, itemById, wearField } from "./chibi.js";
 
 const KEY = "cmq-profiles-v1";
 
@@ -58,6 +58,7 @@ const OUTFITS = new Set(["explorer", "star", "knight", "forest", "rainbow", "pin
 const SHOES = new Set(["sneakers", "boots", "sparkle", "star"]);
 const HAIR_ACC = new Set(["crown", "flower", "bow"]);
 const PETS = new Set(["none", "puppy", "kitty", "bird", "dragon"]);
+const SCENE_KEYS = new Set(SCENES.map((scene) => scene.id.slice(3)));
 
 export function migrateProfile(profile) {
   const saved = profile.avatar || {};
@@ -72,7 +73,7 @@ export function migrateProfile(profile) {
     hair: HAIR_ACC.has(saved.hair) ? saved.hair : "none",
     hand: saved.hand === "wand" ? "wand" : "none",
     pet: PETS.has(saved.pet) ? saved.pet : "none",
-    background: saved.background || "meadow",
+    background: SCENE_KEYS.has(saved.background) ? saved.background : "world",
   };
   const alreadySplit = saved.neck || saved.face || saved.hand || saved.shoes || HAIR_ACC.has(saved.hair);
   if (!alreadySplit && saved.accessory && saved.accessory !== "none") {
@@ -92,7 +93,13 @@ export function loadDB() {
     const parsed = JSON.parse(localStorage.getItem(KEY) || "");
     if (!parsed || typeof parsed !== "object") return { profiles: {}, currentId: null };
     parsed.profiles ||= {};
-    for (const profile of Object.values(parsed.profiles)) migrateProfile(profile);
+    for (const profile of Object.values(parsed.profiles)) {
+      try {
+        migrateProfile(profile);
+      } catch {
+        /* Keep a profile even if one field cannot be migrated. */
+      }
+    }
     return parsed;
   } catch {
     return { profiles: {}, currentId: null };
@@ -100,7 +107,12 @@ export function loadDB() {
 }
 
 export function saveDB(db) {
-  localStorage.setItem(KEY, JSON.stringify(db));
+  try {
+    localStorage.setItem(KEY, JSON.stringify(db));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function createProfile(name, pin, base = "girl") {
@@ -147,6 +159,7 @@ export const BADGES = [
   { id: "review-rookie", name: "Review Rookie", desc: "Answer 10 review questions" },
   { id: "mastery-spark", name: "Mastery Spark", desc: "Reach 80% on a topic after 5 tries" },
   { id: "gem-certificate", name: "Gem Certificate", desc: "Finish a 2,400 gem challenge" },
+  { id: "decorator", name: "Decorator", desc: "Unlock a background" },
 ];
 
 export function worldStars(profile, world) {
@@ -214,6 +227,7 @@ export function collectBadges(profile) {
     ["review-rookie", profile.stats.reviewed >= 10],
     ["mastery-spark", Object.values(profile.skills).some((skill) => skill.tries >= 5 && skill.ok / skill.tries >= 0.8)],
     ["gem-certificate", profile.challenge.done],
+    ["decorator", profile.owned.some((id) => itemById(id)?.slot === "background" && itemById(id).price > 0)],
   ];
   const fresh = [];
   for (const [id, ok] of checks) {

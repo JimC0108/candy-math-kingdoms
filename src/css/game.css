@@ -174,13 +174,20 @@ button:disabled { cursor: default; }
   background: #9fd8ff center 30% / cover no-repeat;
   box-shadow: inset 0 0 0 4px rgba(255,255,255,.75), 0 10px 0 rgba(90, 56, 116, .08);
 }
-.scene.world-1 { background-image: url("../art/kingdom.jpg"); }
-.scene.world-2 { background-image: url("../art/forest.jpg"); }
+.scene { background-size: cover; background-position: center; }
+.scene::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,.32));
+  pointer-events: none;
+  z-index: 1;
+}
 .ruler { position: absolute; right: 8%; bottom: 18%; width: 28%; z-index: 2; filter: drop-shadow(0 3px 0 rgba(0,0,0,.2)); pointer-events: none; }
 .world-banners { position: relative; }
 .chain-lock { position: absolute; left: 50%; top: 92px; transform: translateX(-50%); z-index: 4; pointer-events: none; filter: drop-shadow(0 3px 0 rgba(40,20,10,.35)); }
 .chain-lock svg { height: 32px; width: auto; }
-.scene-art { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.scene-art { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
 .ribbon.wood:before, .ribbon.wood:after { border-top-color: #6b3a10; }
 .lock-dot { width: auto; height: auto; padding: 2px 4px; border-radius: 12px; }
 .node {
@@ -485,11 +492,23 @@ input[type="text"], input[type="password"], .draft {
 }
 .timer svg { width: 70px; height: 70px; margin: 4px; transform: rotate(-90deg); }
 .level-screen.candy-stage {
-  background: url("../art/level-sky.jpg") center/cover no-repeat;
+  position: relative;
+  background: center/cover no-repeat;
   border-radius: 28px;
   padding: 10px 8px 14px;
   box-shadow: inset 0 0 0 4px rgba(255,255,255,.55);
 }
+.scene-wash {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(255,255,255,.22), rgba(255,248,252,.4));
+  pointer-events: none;
+  z-index: 0;
+}
+.level-screen.candy-stage > :not(.scene-wash) { position: relative; z-index: 1; }
+.scene-page { background: center/cover no-repeat; box-shadow: inset 0 0 0 100vmax rgba(255,255,255,.5); }
+.need-gems { display: block; margin-top: 2px; font-size: 11px; font-weight: 700; color: #9a3d78; }
+.bg-thumb { object-fit: cover; border-radius: 12px; }
 .qcard, .shop-head { position: relative; }
 .qcard::before, .celebrate-sparkle::after {
   content: "";
