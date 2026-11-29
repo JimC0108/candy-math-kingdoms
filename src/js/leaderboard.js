@@ -31,10 +31,15 @@ export function createLeaderboard(config, getProfiles) {
   const supabaseAnonKey = config.supabaseAnonKey || "";
   const online = Boolean(supabaseUrl && supabaseAnonKey);
 
+  function anonHeaders() {
+    // Publishable keys are not JWTs. Auth and public reads send apikey only.
+    return { apikey: supabaseAnonKey, "Content-Type": "application/json" };
+  }
+
   async function signIn(profile) {
     const now = Date.now();
     if (profile.remote?.access && profile.remote.exp > now + 60000) return profile.remote;
-    const headers = { apikey: supabaseAnonKey, Authorization: `Bearer ${supabaseAnonKey}`, "Content-Type": "application/json" };
+    const headers = anonHeaders();
     if (profile.remote?.refresh) {
       const refreshed = await fetch(`${supabaseUrl}/auth/v1/token?grant_type=refresh_token`, {
         method: "POST",
@@ -78,7 +83,7 @@ export function createLeaderboard(config, getProfiles) {
         week_stars: Math.max(0, Math.min(200, row.weekStars)),
         updated_at: new Date().toISOString(),
       };
-      const response = await fetch(`${supabaseUrl}/rest/v1/leaderboard`, {
+      const response = await fetch(`${supabaseUrl}/rest/v1/leaderboard?on_conflict=user_id`, {
         method: "POST",
         headers: {
           apikey: supabaseAnonKey,
@@ -100,12 +105,12 @@ export function createLeaderboard(config, getProfiles) {
       const order = scope === "world1" ? "world1_stars.desc" : scope === "world2" ? "world2_stars.desc" : scope === "week" ? "week_stars.desc" : "stars.desc";
       let url = `${supabaseUrl}/rest/v1/leaderboard?select=player_name,rank_title,stars,gems,world1_stars,world2_stars,week_id,week_stars&order=${order}&limit=50`;
       if (scope === "week") url += `&week_id=eq.${encodeURIComponent(weekId())}`;
-      const response = await fetch(url, { headers: { apikey: supabaseAnonKey, Authorization: `Bearer ${supabaseAnonKey}` } });
+      const response = await fetch(url, { headers: { apikey: supabaseAnonKey } });
       const body = await readJson(response);
       if (!response.ok || !Array.isArray(body)) {
         return { ok: false, mode: "local", rows: local, error: body?.message || "Online board is unavailable" };
       }
-      const rows = body.map((row) => ({
+      const rows = body.filter((row) => row.player_name !== "TestBot").map((row) => ({
         name: row.player_name,
         rank: row.rank_title,
         stars: scope === "world1" ? row.world1_stars : scope === "world2" ? row.world2_stars : scope === "week" ? row.week_stars : row.stars,

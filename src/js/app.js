@@ -20,7 +20,7 @@ const S = {
   world: 1,
   shopTab: "hat",
   boardScope: "all",
-  boardTab: "device",
+  boardTab: "online",
   boardRows: [],
   boardNote: "",
   run: null,
@@ -41,6 +41,7 @@ const S = {
 };
 
 const leaderboard = createLeaderboard(resolveConfig(), () => S.db.profiles);
+if (leaderboard.mode !== "supabase") S.boardTab = "device";
 
 function resolveConfig() {
   const live = window.CANDY_MATH_CONFIG || {};
@@ -871,14 +872,19 @@ async function loadOnline() {
   if (S.screen === "board") render();
 }
 
-async function submitBoard() {
-  if (!S.profile || leaderboard.mode !== "supabase") return;
-  try {
-    await leaderboard.submit(S.profile);
+let boardChain = Promise.resolve();
+
+function submitBoard() {
+  const profile = S.profile;
+  if (!profile || leaderboard.mode !== "supabase") return boardChain;
+  boardChain = boardChain.then(async () => {
+    if (S.profile !== profile) return;
+    await leaderboard.submit(profile);
     save();
-  } catch (error) {
+  }).catch((error) => {
     console.warn(error);
-  }
+  });
+  return boardChain;
 }
 
 function typeKey(key) {
@@ -1008,7 +1014,10 @@ function onClick(event) {
     save();
     render();
     if (!result.ok) toast(`You need ${item.price - S.profile.gems} more gems.`);
-    else if (!result.equipped) toast(`${item.name} is yours!`);
+    else if (!result.equipped) {
+      toast(`${item.name} is yours!`);
+      if (item.price > 0) submitBoard();
+    }
   } else if (action === "practice") startReview(button.dataset.skill);
   else if (action === "close-tutorial") overlay("");
 }
@@ -1078,6 +1087,7 @@ function enter(profile) {
   rememberThisDevice();
   save();
   render();
+  submitBoard();
 }
 
 function resumeSession() {
