@@ -75,20 +75,54 @@ export function spriteURL(file) {
   return `art/sprites/${file}`;
 }
 
-export const PAINTED = {
-  "hat-starlight": { file: "hat-starlight.png", girl: "left:0%;top:-16%;width:100%", boy: "left:2%;top:-14%;width:96%" },
-  "hat-kitty": { file: "hat-kitty.png", girl: "left:16%;top:1%;width:68%", boy: "left:18%;top:2%;width:64%" },
-  "hat-galaxy": { file: "hat-galaxy.png", girl: "left:6%;top:-14%;width:88%", boy: "left:8%;top:-12%;width:84%" },
-  "hat-frog": { file: "hat-frog.png", girl: "left:12%;top:-2%;width:76%", boy: "left:14%;top:0%;width:72%" },
-  "hat-red": { file: "hat-red.png", girl: "left:8%;top:-12%;width:84%", boy: "left:10%;top:-10%;width:80%" },
-  "hat-cap": { file: "hat-cap.png", girl: "left:20%;top:4%;width:58%", boy: "left:18%;top:2%;width:60%" },
-  "acc-crown": { file: "acc-crown.png", girl: "left:24%;top:-6%;width:52%", boy: "left:26%;top:-4%;width:48%" },
-  "acc-scarf": { file: "acc-scarf.png", girl: "left:18%;top:47%;width:64%", boy: "left:18%;top:45%;width:64%" },
-  "acc-flower": { file: "acc-flower.png", girl: "left:64%;top:30%;width:30%", boy: "left:66%;top:24%;width:28%" },
-  "outfit-star": { file: "outfit-star.png", girl: "left:12%;top:48%;width:76%;z-index:0", boy: "left:14%;top:46%;width:72%;z-index:0" },
-  "pet-puppy": { file: "pet-puppy.png", girl: "left:72%;top:62%;width:38%", boy: "left:72%;top:60%;width:38%" },
-  "pet-kitty": { file: "pet-kitty.png", girl: "left:74%;top:64%;width:32%", boy: "left:74%;top:62%;width:32%" },
+const CHAR = {
+  girl: { w: 302, h: 520 },
+  boy: { w: 272, h: 520 },
 };
+
+// Boxes are fractions of that character's sprite. Neckline is where the shirt
+// starts, used only to tuck hair under a hood.
+export const BODY = {
+  girl: {
+    head: { x: 0.06, y: 0.0, w: 0.88, h: 0.46 },
+    face: { x: 0.28, y: 0.18, w: 0.44, h: 0.26 },
+    neck: { x: 0.34, y: 0.42, w: 0.32, h: 0.08 },
+    torso: { x: 0.18, y: 0.5, w: 0.64, h: 0.2 },
+    hip: { x: 0.16, y: 0.68, w: 0.68, h: 0.12 },
+    side: { x: 0.6, y: 0.58, w: 0.4, h: 0.38 },
+    neckline: 0.6,
+  },
+  boy: {
+    head: { x: 0.04, y: 0.0, w: 0.92, h: 0.42 },
+    face: { x: 0.22, y: 0.16, w: 0.56, h: 0.27 },
+    neck: { x: 0.34, y: 0.41, w: 0.32, h: 0.07 },
+    torso: { x: 0.16, y: 0.47, w: 0.68, h: 0.24 },
+    hip: { x: 0.18, y: 0.7, w: 0.64, h: 0.12 },
+    side: { x: 0.56, y: 0.6, w: 0.44, h: 0.38 },
+    neckline: 0.5,
+  },
+};
+
+// One fit table for every painted wearable. x and y pin that point on the
+// anchor box; seatX and seatY are the matching point on the sprite. scale is
+// the sprite width divided by the anchor-box width, so it follows the
+// character at every display size. z is the paint order over the body.
+export const WEAR_ANCHORS = [
+  { id: "hat-starlight", slot: "hat", anchor: "face", scale: 1.58, x: 0.5, y: 0.08, seatX: 0.5, seatY: 0.9, z: 5, aspect: 204 / 263 },
+  { id: "hat-galaxy", slot: "hat", anchor: "face", scale: 1.54, x: 0.5, y: 0.08, seatX: 0.48, seatY: 0.9, z: 5, aspect: 195 / 242 },
+  { id: "hat-red", slot: "hat", anchor: "face", scale: 1.5, x: 0.5, y: 0.1, seatX: 0.5, seatY: 0.9, z: 5, aspect: 187 / 241 },
+  { id: "hat-cap", slot: "hat", anchor: "face", scale: 1.15, x: 0.52, y: 0.02, seatX: 0.48, seatY: 0.78, z: 5, aspect: 157 / 227 },
+  { id: "hat-kitty", slot: "hat", anchor: "face", scale: 1.28, x: 0.5, y: 0.16, seatX: 0.5, seatY: 0.86, z: 5, aspect: 192 / 219 },
+  { id: "hat-frog", slot: "hat", anchor: "face", scale: 2.15, x: 0.5, y: 0.42, seatX: 0.48, seatY: 0.56, z: 5, aspect: 205 / 211, hideHair: true },
+  { id: "acc-crown", slot: "accessory", anchor: "face", scale: 0.78, x: 0.5, y: -0.02, seatX: 0.5, seatY: 0.82, z: 6, aspect: 172 / 230 },
+  { id: "acc-flower", slot: "accessory", anchor: "head", scale: 0.22, x: 0.78, y: 0.42, seatX: 0.45, seatY: 0.55, z: 6, aspect: 196 / 233 },
+  { id: "acc-scarf", slot: "accessory", anchor: "neck", scale: 2.05, x: 0.5, y: 0.95, seatX: 0.5, seatY: 0.28, z: 4, aspect: 186 / 233 },
+  { id: "outfit-star", slot: "outfit", anchor: "torso", scale: 1.25, x: 0.5, y: -0.02, seatX: 0.5, seatY: 0.06, z: 2, aspect: 213 / 252 },
+  { id: "pet-puppy", slot: "pet", anchor: "side", scale: 0.92, x: 0.55, y: 0.72, seatX: 0.5, seatY: 0.92, z: 3, aspect: 241 / 214 },
+  { id: "pet-kitty", slot: "pet", anchor: "side", scale: 0.82, x: 0.62, y: 0.78, seatX: 0.48, seatY: 0.92, z: 3, aspect: 235 / 204 },
+];
+
+const WEAR_BY_ID = Object.fromEntries(WEAR_ANCHORS.map((item) => [item.id, item]));
 
 export const DEFAULT_OWNED = ["hair-wavy", "hat-none", "outfit-explorer", "acc-none", "pet-none", "bg-meadow"];
 
@@ -196,14 +230,42 @@ function face(skinId) {
 
 const BACKGROUNDS = { meadow: "kingdom.jpg", castle: "kingdom.jpg", forest: "forest.jpg", night: "kingdom.jpg", beach: "forest.jpg" };
 
+function wearBox(base, item) {
+  const box = BODY[base][item.anchor];
+  const ratio = CHAR[base].w / CHAR[base].h;
+  const itemW = item.scale * box.w;
+  const itemH = itemW * item.aspect * ratio;
+  const left = box.x + item.x * box.w - item.seatX * itemW;
+  const top = box.y + item.y * box.h - item.seatY * itemH;
+  return { left, top, itemW };
+}
+
+function hairMask(base) {
+  const face = BODY[base].face;
+  const neck = BODY[base].neck;
+  const neckline = BODY[base].neckline * 100;
+  const cx = (face.x + face.w / 2) * 100;
+  const cy = (face.y + face.h * 0.58) * 100;
+  const rx = face.w * 56;
+  const ry = face.h * 72;
+  const ny = (face.y + face.h * 0.7) * 100;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="none"><rect x="0" y="${neckline}" width="100" height="${100 - neckline}" fill="#fff"/><rect x="${neck.x * 100}" y="${ny}" width="${neck.w * 100}" height="${Math.max(0, neckline - ny)}" fill="#fff"/><ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="#fff"/></svg>`;
+  return `url('data:image/svg+xml,${encodeURIComponent(svg)}')`;
+}
+
 export function chibiSVG(avatar = DEFAULT_AVATAR, size = 160, opts = {}) {
   const base = avatar.base === "boy" ? "boy" : "girl";
-  const worn = ITEMS.filter((item) => PAINTED[item.id] && avatar[item.slot] === item.key);
+  const worn = ITEMS.filter((item) => WEAR_BY_ID[item.id] && avatar[item.slot] === item.key).map((item) => WEAR_BY_ID[item.id]);
+  const hideHair = worn.some((item) => item.hideHair);
   const layers = worn.map((item) => {
-    const style = PAINTED[item.id][base];
-    const z = item.slot === "outfit" ? 0 : item.slot === "pet" ? 4 : 3;
-    return `<img class="toon-layer" src="${spriteURL(PAINTED[item.id].file)}" alt="" style="${style};z-index:${z}">`;
+    const box = wearBox(base, item);
+    const style = `left:${(box.left * 100).toFixed(2)}%;top:${(box.top * 100).toFixed(2)}%;width:${(box.itemW * 100).toFixed(2)}%;z-index:${item.z}`;
+    return `<img class="toon-layer" src="${spriteURL(`${item.id}.png`)}" alt="" style="${style}">`;
   }).join("");
-  const bg = opts.scene ? ` style="background-image:url('${spriteURL(BACKGROUNDS[avatar.background] || "kingdom.jpg")}')"` : "";
-  return `<span class="toon ${opts.scene ? "toon-scene" : ""} toon-${base}" style="width:${size}px"${bg}><img class="toon-base" src="${spriteURL(`chibi-${base}.png`)}" alt="">${layers}</span>`;
+  const mask = hideHair ? hairMask(base) : "";
+  const maskStyle = mask ? ` style="-webkit-mask-image:${mask};mask-image:${mask}"` : "";
+  const figure = `<span class="toon toon-${base}" style="width:${size}px"><img class="toon-base${hideHair ? " hide-hair" : ""}" src="${spriteURL(`chibi-${base}.png`)}" alt=""${maskStyle}>${layers}</span>`;
+  if (!opts.scene) return figure;
+  const bg = spriteURL(BACKGROUNDS[avatar.background] || "kingdom.jpg");
+  return `<span class="toon-scene" style="background-image:url('${bg}')">${figure}</span>`;
 }
