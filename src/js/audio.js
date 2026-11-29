@@ -38,7 +38,11 @@ export function createAudio() {
     },
     toggle() {
       muted = !muted;
-      localStorage.setItem(KEY, JSON.stringify({ muted }));
+      try {
+        localStorage.setItem(KEY, JSON.stringify({ muted }));
+      } catch {
+        /* Private mode can reject storage. Mute still applies for this visit. */
+      }
       return muted;
     },
     unlock,

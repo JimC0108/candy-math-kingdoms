@@ -40,12 +40,28 @@ export const ITEMS = [
   { id: "pet-kitty", slot: "pet", key: "kitty", name: "Kitty Friend", price: 80, painted: true },
   { id: "pet-dragon", slot: "pet", key: "dragon", name: "Tiny Dragon", price: 150, retired: true },
   { id: "pet-bird", slot: "pet", key: "bird", name: "Blue Bird", price: 50, retired: true },
-  { id: "bg-meadow", slot: "background", key: "meadow", name: "Candy Meadow", price: 0, card: "kingdom.jpg", painted: true },
-  { id: "bg-castle", slot: "background", key: "castle", name: "Castle Sky", price: 50 },
-  { id: "bg-forest", slot: "background", key: "forest", name: "Fraction Forest", price: 80, card: "forest.jpg", painted: true },
-  { id: "bg-night", slot: "background", key: "night", name: "Night Sparkle", price: 120 },
-  { id: "bg-beach", slot: "background", key: "beach", name: "Bubble Beach", price: 80 },
 ];
+
+// Add a background by appending one line: id, name, price, and image file.
+// An empty file means "use the current world's own scene".
+export const SCENES = [
+  { id: "bg-world", name: "World default", price: 0, file: "" },
+  { id: "bg-cloud-kingdom", name: "Cloud Kingdom", price: 50, file: "bg-cloud-kingdom.jpg" },
+  { id: "bg-sunset-beach", name: "Sunset Beach", price: 80, file: "bg-sunset-beach.jpg" },
+  { id: "bg-candy-reef", name: "Candy Reef", price: 120, file: "bg-candy-reef.jpg" },
+  { id: "bg-gingerbread-snow", name: "Gingerbread Snow", price: 160, file: "bg-gingerbread-snow.jpg" },
+  { id: "bg-starry-night", name: "Starry Night", price: 220, file: "bg-starry-night.jpg" },
+  { id: "bg-royal-palace", name: "Royal Palace", price: 300, file: "bg-royal-palace.jpg" },
+];
+
+ITEMS.push(...SCENES.map((scene) => ({
+  id: scene.id,
+  slot: "background",
+  key: scene.id.slice(3),
+  name: scene.name,
+  price: scene.price,
+  file: scene.file,
+})));
 
 export const DEFAULT_AVATAR = {
   base: "girl",
@@ -57,10 +73,10 @@ export const DEFAULT_AVATAR = {
   hair: "none",
   hand: "none",
   pet: "none",
-  background: "meadow",
+  background: "world",
 };
 
-export const DEFAULT_OWNED = ["hat-none", "outfit-explorer", "shoes-sneakers", "acc-none", "pet-none", "bg-meadow"];
+export const DEFAULT_OWNED = ["hat-none", "outfit-explorer", "shoes-sneakers", "acc-none", "pet-none", "bg-world"];
 
 const LAYER_FILES = new Set([
   "*_pet_pet-kitty.webp",
@@ -123,7 +139,11 @@ const LAYER_FILES = new Set([
 
 const Z_ORDER = ["cape-back", "body", "shoes", "head", "neck", "face", "hair", "hand", "pet"];
 
-const BACKGROUNDS = { meadow: "kingdom.jpg", castle: "kingdom.jpg", forest: "forest.jpg", night: "kingdom.jpg", beach: "forest.jpg" };
+export function sceneFile(background, world = 1) {
+  const scene = SCENES.find((item) => item.id.slice(3) === (background || "world"));
+  if (scene && scene.file) return scene.file;
+  return world === 2 ? "forest.jpg" : "kingdom.jpg";
+}
 
 export function spriteURL(file) {
   const map = typeof window !== "undefined" ? window.SPRITE_DATA : null;
@@ -178,6 +198,6 @@ export function chibiSVG(avatar = DEFAULT_AVATAR, size = 160, opts = {}) {
   }).join("");
   const figure = `<span class="toon" style="width:${size}px">${layers}</span>`;
   if (!opts.scene) return figure;
-  const bg = spriteURL(BACKGROUNDS[avatar.background] || "kingdom.jpg");
+  const bg = spriteURL(sceneFile(avatar.background, opts.world || 1));
   return `<span class="toon-scene" style="background-image:url('${bg}')">${figure}</span>`;
 }
