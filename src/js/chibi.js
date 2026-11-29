@@ -107,19 +107,24 @@ export const BODY = {
 // anchor box; seatX and seatY are the matching point on the sprite. scale is
 // the sprite width divided by the anchor-box width, so it follows the
 // character at every display size. z is the paint order over the body.
+// Girl hats use the wide hair box. Boy hats keep the face box, which already sits well.
+const GIRL_HAT = { anchor: "head", scale: 1.02, x: 0.5, y: 0.52, seatX: 0.5, seatY: 0.9 };
 export const WEAR_ANCHORS = [
-  { id: "hat-starlight", slot: "hat", anchor: "face", scale: 1.58, x: 0.5, y: 0.08, seatX: 0.5, seatY: 0.9, z: 5, aspect: 204 / 263 },
-  { id: "hat-galaxy", slot: "hat", anchor: "face", scale: 1.54, x: 0.5, y: 0.08, seatX: 0.48, seatY: 0.9, z: 5, aspect: 195 / 242 },
-  { id: "hat-red", slot: "hat", anchor: "face", scale: 1.5, x: 0.5, y: 0.1, seatX: 0.5, seatY: 0.9, z: 5, aspect: 187 / 241 },
-  { id: "hat-cap", slot: "hat", anchor: "face", scale: 1.15, x: 0.52, y: 0.02, seatX: 0.48, seatY: 0.78, z: 5, aspect: 157 / 227 },
-  { id: "hat-kitty", slot: "hat", anchor: "face", scale: 1.28, x: 0.5, y: 0.16, seatX: 0.5, seatY: 0.86, z: 5, aspect: 192 / 219 },
-  { id: "hat-frog", slot: "hat", anchor: "face", scale: 2.15, x: 0.5, y: 0.42, seatX: 0.48, seatY: 0.56, z: 5, aspect: 205 / 211, hideHair: true },
+  { id: "hat-starlight", slot: "hat", anchor: "face", scale: 1.58, x: 0.5, y: 0.08, seatX: 0.5, seatY: 0.9, z: 5, aspect: 204 / 263, girl: GIRL_HAT },
+  { id: "hat-galaxy", slot: "hat", anchor: "face", scale: 1.54, x: 0.5, y: 0.08, seatX: 0.48, seatY: 0.9, z: 5, aspect: 195 / 242, girl: { ...GIRL_HAT, seatX: 0.48 } },
+  { id: "hat-red", slot: "hat", anchor: "face", scale: 1.5, x: 0.5, y: 0.1, seatX: 0.5, seatY: 0.9, z: 5, aspect: 187 / 241, girl: GIRL_HAT },
+  { id: "hat-cap", slot: "hat", anchor: "face", scale: 1.15, x: 0.52, y: 0.02, seatX: 0.48, seatY: 0.78, z: 5, aspect: 157 / 227, girl: { anchor: "head", scale: 0.92, x: 0.5, y: 0.5, seatX: 0.48, seatY: 0.8 } },
+  { id: "hat-kitty", slot: "hat", anchor: "head", scale: 1.02, x: 0.5, y: 0.7, seatX: 0.49, seatY: 0.7, z: 5, aspect: 192 / 219, hideHair: true },
+  { id: "hat-frog", slot: "hat", anchor: "head", scale: 1.04, x: 0.5, y: 0.68, seatX: 0.5, seatY: 0.62, z: 5, aspect: 205 / 211, hideHair: true },
   { id: "acc-crown", slot: "accessory", anchor: "face", scale: 0.78, x: 0.5, y: -0.02, seatX: 0.5, seatY: 0.82, z: 6, aspect: 172 / 230 },
   { id: "acc-flower", slot: "accessory", anchor: "head", scale: 0.22, x: 0.78, y: 0.42, seatX: 0.45, seatY: 0.55, z: 6, aspect: 196 / 233 },
   { id: "acc-scarf", slot: "accessory", anchor: "neck", scale: 2.05, x: 0.5, y: 0.95, seatX: 0.5, seatY: 0.28, z: 4, aspect: 186 / 233 },
-  { id: "outfit-star", slot: "outfit", anchor: "torso", scale: 1.25, x: 0.5, y: -0.02, seatX: 0.5, seatY: 0.06, z: 2, aspect: 213 / 252 },
-  { id: "pet-puppy", slot: "pet", anchor: "side", scale: 0.92, x: 0.55, y: 0.72, seatX: 0.5, seatY: 0.92, z: 3, aspect: 241 / 214 },
-  { id: "pet-kitty", slot: "pet", anchor: "side", scale: 0.82, x: 0.62, y: 0.78, seatX: 0.48, seatY: 0.92, z: 3, aspect: 235 / 204 },
+  {
+    id: "outfit-star", slot: "outfit", anchor: "torso", scale: 1.45, x: 0.5, y: -0.08, seatX: 0.5, seatY: 0.04, z: 0, aspect: 213 / 252,
+    clasp: { anchor: "neck", scale: 1.05, x: 0.5, y: 1.15, seatX: 0.5, seatY: 0.16, z: 4, clip: "inset(0% 24% 76% 24%)" },
+  },
+  { id: "pet-puppy", slot: "pet", anchor: "side", scale: 0.78, x: 0.42, y: 0.72, seatX: 0.5, seatY: 0.92, z: 3, aspect: 241 / 214 },
+  { id: "pet-kitty", slot: "pet", anchor: "side", scale: 0.68, x: 0.4, y: 0.78, seatX: 0.48, seatY: 0.92, z: 3, aspect: 235 / 204 },
 ];
 
 const WEAR_BY_ID = Object.fromEntries(WEAR_ANCHORS.map((item) => [item.id, item]));
@@ -230,14 +235,19 @@ function face(skinId) {
 
 const BACKGROUNDS = { meadow: "kingdom.jpg", castle: "kingdom.jpg", forest: "forest.jpg", night: "kingdom.jpg", beach: "forest.jpg" };
 
+function resolveWear(base, item) {
+  return { ...item, ...(item[base] || {}) };
+}
+
 function wearBox(base, item) {
-  const box = BODY[base][item.anchor];
+  const spec = resolveWear(base, item);
+  const box = BODY[base][spec.anchor];
   const ratio = CHAR[base].w / CHAR[base].h;
-  const itemW = item.scale * box.w;
-  const itemH = itemW * item.aspect * ratio;
-  const left = box.x + item.x * box.w - item.seatX * itemW;
-  const top = box.y + item.y * box.h - item.seatY * itemH;
-  return { left, top, itemW };
+  const itemW = spec.scale * box.w;
+  const itemH = itemW * spec.aspect * ratio;
+  const left = box.x + spec.x * box.w - spec.seatX * itemW;
+  const top = box.y + spec.y * box.h - spec.seatY * itemH;
+  return { left, top, itemW, z: spec.z, clip: spec.clip || "" };
 }
 
 function hairMask(base) {
@@ -246,8 +256,8 @@ function hairMask(base) {
   const neckline = BODY[base].neckline * 100;
   const cx = (face.x + face.w / 2) * 100;
   const cy = (face.y + face.h * 0.58) * 100;
-  const rx = face.w * 56;
-  const ry = face.h * 72;
+  const rx = face.w * 120;
+  const ry = face.h * 110;
   const ny = (face.y + face.h * 0.7) * 100;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="none"><rect x="0" y="${neckline}" width="100" height="${100 - neckline}" fill="#fff"/><rect x="${neck.x * 100}" y="${ny}" width="${neck.w * 100}" height="${Math.max(0, neckline - ny)}" fill="#fff"/><ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="#fff"/></svg>`;
   return `url('data:image/svg+xml,${encodeURIComponent(svg)}')`;
@@ -257,10 +267,15 @@ export function chibiSVG(avatar = DEFAULT_AVATAR, size = 160, opts = {}) {
   const base = avatar.base === "boy" ? "boy" : "girl";
   const worn = ITEMS.filter((item) => WEAR_BY_ID[item.id] && avatar[item.slot] === item.key).map((item) => WEAR_BY_ID[item.id]);
   const hideHair = worn.some((item) => item.hideHair);
-  const layers = worn.map((item) => {
-    const box = wearBox(base, item);
-    const style = `left:${(box.left * 100).toFixed(2)}%;top:${(box.top * 100).toFixed(2)}%;width:${(box.itemW * 100).toFixed(2)}%;z-index:${item.z}`;
-    return `<img class="toon-layer" src="${spriteURL(`${item.id}.png`)}" alt="" style="${style}">`;
+  const layers = worn.flatMap((item) => {
+    const pieces = [item];
+    if (item.clasp) pieces.push({ ...item, ...item.clasp, clasp: null });
+    return pieces.map((piece) => {
+      const box = wearBox(base, piece);
+      const clip = box.clip ? `clip-path:${box.clip};` : "";
+      const style = `left:${(box.left * 100).toFixed(2)}%;top:${(box.top * 100).toFixed(2)}%;width:${(box.itemW * 100).toFixed(2)}%;${clip}z-index:${box.z}`;
+      return `<img class="toon-layer" src="${spriteURL(`${item.id}.png`)}" alt="" style="${style}">`;
+    });
   }).join("");
   const mask = hideHair ? hairMask(base) : "";
   const maskStyle = mask ? ` style="-webkit-mask-image:${mask};mask-image:${mask}"` : "";
