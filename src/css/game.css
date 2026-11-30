@@ -751,6 +751,50 @@ input[type="text"], input[type="password"], .draft {
   .node { width: 54px; height: 54px; margin: -27px 0 0 -27px; font-size: 22px; }
   .prompt { font-size: 18px; }
 }
+.kingdom-list { display: grid; gap: 8px; margin-top: 10px; }
+.kingdom-card {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  text-align: left;
+  background: white;
+  border: 3px solid #f3d4ea;
+  border-radius: 18px;
+  padding: 8px 10px;
+}
+.kingdom-card.locked { filter: grayscale(.45); }
+.k-num {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #efe4ff;
+  font-weight: 700;
+  flex: none;
+}
+.kingdom-card small { display: block; font-weight: 600; }
+.win-actions { display: grid; gap: 8px; margin: 8px 0 12px; }
+.win-row { display: flex; gap: 8px; }
+.win-row .btn { flex: 1; margin-top: 0; }
+.level-screen.asking.candy-stage > .qcard {
+  position: fixed;
+  z-index: 35;
+  left: 10px;
+  right: 10px;
+  top: 10px;
+  max-height: calc(100dvh - 20px);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  background: #fff8fd;
+  margin: 0;
+  padding: 28px 12px 14px;
+}
+.level-screen.asking .choice { min-height: 42px; }
+.level-screen.asking .figure { max-height: 84px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }

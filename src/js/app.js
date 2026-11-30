@@ -1,5 +1,5 @@
 import { QUESTIONS, SKILLS, TIME_LIMIT, questionsFor, displayChoice } from "./questions.js";
-import { LEVELS, WORLDS, worldById, levelsIn, starsFor, candyName } from "./levels.js";
+import { LEVELS, WORLDS, worldById, levelsInKingdom, kingdomsIn, kingdomById, nextLevel, nextKingdom, kingdomOpen, planetOpen, planetSlides, kingdomSlides, starsFor } from "./levels.js";
 import { createState, trySwap, clearCells, cellsInBurst, shuffleState, grantMoves, hint } from "./match3.js";
 import { chibiSVG, ITEMS, TABS, itemsIn, sceneFile, spriteURL, wearField } from "./chibi.js";
 import { figureSVG } from "./figures.js";
@@ -18,6 +18,7 @@ const S = {
   db: loadDB(),
   profile: null,
   world: 1,
+  kingdom: "angles",
   shopTab: "hat",
   boardScope: "all",
   boardTab: "online",
@@ -40,6 +41,7 @@ const S = {
   modal: null,
   storyStep: 0,
   storyReplay: "",
+  tale: null,
 };
 
 const leaderboard = createLeaderboard(resolveConfig(), () => S.db.profiles);
@@ -238,31 +240,102 @@ function finishStory() {
   } else {
     S.profile.seenStory = true;
     S.world = 1;
-    S.screen = "map";
+    S.kingdom = "angles";
     save();
+    if (!S.profile.seenPlanets[1]) {
+      openTale("planet");
+      return;
+    }
+    S.screen = "kingdoms";
   }
   render();
 }
 
 function planetsHTML() {
   const profile = S.profile;
-  const sugarnovaStars = worldStars(profile, 1);
   const cards = WORLDS.map((world) => {
-    const locked = world.locked || (world.id === 2 && sugarnovaStars < 8);
-    const note = world.locked ? "Coming soon" : world.id === 2 && locked ? "Earn 8 stars on Sugarnova" : world.tagline;
+    const locked = world.locked || !planetOpen(profile, world.id);
+    const note = world.locked ? "Coming soon" : locked ? "Finish every Sugarnova kingdom" : world.tagline;
     return `<button class="planet-card ${locked ? "locked" : ""}" type="button" data-action="pick-planet" data-world="${world.id}">
       <img src="${spriteURL(world.art)}" alt="">
       <span><strong>${esc(world.title)}</strong><small>${esc(note)}</small></span>
     </button>`;
   }).join("");
-  return `${topbar()}<section class="sheet"><h1>Candy Galaxy</h1><p>Pick a planet. Each kingdom is one topic to clear.</p><div class="planet-grid">${cards}</div></section>${dock("planets")}`;
+  return `${topbar()}<section class="sheet"><h1>Candy Galaxy</h1><p>Pick a planet. Each kingdom is one topic, with 10 levels inside.</p><div class="planet-grid">${cards}</div></section>${dock("planets")}`;
+}
+
+function taleSlides() {
+  if (S.tale?.kind === "kingdom") return kingdomSlides(kingdomById(S.kingdom));
+  return planetSlides(S.world);
+}
+
+function taleHTML() {
+  const slides = taleSlides();
+  const slide = slides[S.tale.step] || slides[0];
+  const text = slide.text.replaceAll("{name}", S.profile.name);
+  const sky = slide.sky ? " story-sky" : "";
+  return `${topbar()}<section class="story${sky}" style="background-image:url('${spriteURL(slide.image)}')">
+    <div class="story-card">
+      <p>${esc(text)}</p>
+      <div class="story-actions">
+        <button class="btn purple" type="button" data-action="tale-skip">Skip</button>
+        ${slide.start
+          ? `<button class="btn pink" type="button" data-action="tale-next">Start</button>`
+          : `<button class="btn pink" type="button" data-action="tale-next">Next</button>`}
+      </div>
+    </div>
+  </section>`;
+}
+
+function openTale(kind, replay) {
+  S.tale = { kind, step: 0, replay: replay || "" };
+  S.screen = "tale";
+  render();
+}
+
+function finishTale() {
+  const tale = S.tale || { kind: "planet", replay: "" };
+  S.tale = null;
+  if (tale.replay) {
+    S.screen = tale.replay;
+    render();
+    return;
+  }
+  if (tale.kind === "kingdom") {
+    S.profile.seenKingdoms[S.kingdom] = true;
+    save();
+    go("map");
+    return;
+  }
+  S.profile.seenPlanets[S.world] = true;
+  save();
+  go("kingdoms");
+}
+
+function kingdomsHTML() {
+  const profile = S.profile;
+  const world = worldById(S.world);
+  const cards = kingdomsIn(S.world).map((kingdom) => {
+    const open = kingdomOpen(profile, kingdom);
+    const done = levelsInKingdom(kingdom.id).filter((level) => profile.levels[level.id]?.stars > 0).length;
+    return `<button class="kingdom-card ${open ? "" : "locked"}" type="button" data-action="pick-kingdom" data-id="${kingdom.id}">
+      <span class="k-num">${open ? kingdom.n : "🔒"}</span>
+      <span><strong>${esc(kingdom.name)}</strong><small>${open ? `${done} / 10 levels` : "Locked"} · ${esc(kingdom.lesson)}</small></span>
+    </button>`;
+  }).join("");
+  return `${topbar()}<section class="sheet">
+    <h1>${esc(world.name)}</h1>
+    <p>${esc(world.tagline)}. Only kingdom 1 starts open. Finish all 10 levels to unlock the next kingdom.</p>
+    <button class="btn gold" type="button" data-action="planet-story">Watch planet story</button>
+    <div class="kingdom-list">${cards}</div>
+  </section>${dock("planets")}`;
 }
 
 function mapHTML() {
   const profile = S.profile;
   const world = worldById(S.world);
-  const levels = levelsIn(S.world);
-  const unlockedWorld = worldStars(profile, 1) >= 8;
+  const kingdom = kingdomById(S.kingdom) || kingdomsIn(S.world)[0];
+  const levels = levelsInKingdom(kingdom.id);
   const colors = ["blue", "purple", "green"];
   const current = levels.find((level) => !(profile.levels[level.id]?.stars > 0)) || levels[levels.length - 1];
   const d = NODES.map((point, index) => `${index ? "L" : "M"}${point[0]} ${point[1]}`).join(" ");
@@ -271,7 +344,7 @@ function mapHTML() {
     const stars = profile.levels[level.id]?.stars || 0;
     const open = level.n === 1 || (profile.levels[levels[index - 1].id]?.stars > 0);
     const starRow = `<span class="node-stars">${[1, 2, 3].map((n) => starSVG(n <= stars)).join("")}</span>`;
-    return `<button class="node ${colors[index % 3]} ${level.id === current.id ? "current" : ""} ${open ? "" : "locked"}" style="left:${x}%;top:${y}%" type="button" data-action="level" data-id="${level.id}" aria-label="${esc(level.name)}">${open ? level.n : "🔒"}${stars ? starRow : ""}<span class="node-name">${esc(level.name)}</span></button>`;
+    return `<button class="node ${colors[index % 3]} ${level.id === current.id ? "current" : ""} ${open ? "" : "locked"}" style="left:${x}%;top:${y}%" type="button" data-action="level" data-id="${level.id}" aria-label="Level ${level.n}">${open ? level.n : "🔒"}${stars ? starRow : ""}</button>`;
   }).join("");
   const hero = NODES[current.n - 1];
   const picture = spriteURL(sceneFile(profile.avatar.background, S.world));
@@ -279,7 +352,7 @@ function mapHTML() {
     <div class="map-layout">
       <div>
         <div class="world-banners">
-          <button class="ribbon wood" type="button" data-action="planets"><span>${esc(world.title)}<small>${esc(world.tagline)}</small></span></button>
+          <button class="ribbon wood" type="button" data-action="kingdoms"><span>${esc(kingdom.name)}<small>Kingdom ${kingdom.n} · ${esc(world.name)}</small></span></button>
         </div>
         <div class="scene" style="background-image:url('${picture}')">
           <svg class="scene-art" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
@@ -287,12 +360,12 @@ function mapHTML() {
             <path d="${d}" fill="none" stroke="#fff6d8" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
             <path d="${d}" fill="none" stroke="#f0b429" stroke-width="1.2" stroke-dasharray="1.6 1.8" stroke-linecap="round"/>
           </svg>
-          ${S.world === 1 ? `<svg class="ruler" viewBox="0 0 140 36" aria-hidden="true"><rect x="2" y="8" width="136" height="18" rx="3" fill="#e7c48a" stroke="#6b4420" stroke-width="2"/>${Array.from({ length: 12 }, (_, i) => `<path d="M${12 + i * 10} 8v${i % 2 ? 8 : 12}" stroke="#6b4420" stroke-width="1.4"/>`).join("")}</svg>` : ""}
           ${nodes}
           <div class="hero" style="left:${hero[0]}%;top:${hero[1]}%">${chibiSVG(profile.avatar, 92)}</div>
         </div>
         <div class="float-actions">
-          <button class="round-btn back" type="button" data-action="planets" aria-label="Planets">←</button>
+          <button class="round-btn back" type="button" data-action="kingdoms" aria-label="Kingdoms">←</button>
+          <button class="btn gold tiny" type="button" data-action="kingdom-story">Watch story</button>
           <button class="round-btn help" type="button" data-action="help" aria-label="How to play">?</button>
         </div>
       </div>
@@ -315,7 +388,10 @@ function shopHTML() {
   const tab = TABS.some((item) => item.id === S.shopTab) ? S.shopTab : "hat";
   const items = itemsIn(tab);
   const reward = S.celebrate;
-  const banner = reward ? `<div class="ribbon celebrate-sparkle">Level Complete!</div><p class="win-line"><strong>Great job, ${esc(profile.name)}!</strong> You got ${reward.gems} gems${reward.item ? ` + ${esc(reward.item.name)}!` : "!"}${reward.rankUp ? ` New rank: ${esc(reward.rank.name)}!` : ""}</p><p>${"★".repeat(reward.stars)}${"☆".repeat(3 - reward.stars)} · ${esc(reward.level.name)}</p>` : "";
+  const wonKingdom = reward?.level?.kingdom ? kingdomById(reward.level.kingdom) : null;
+  const ending = reward?.level?.n === 10 ? wonKingdom?.ending || "" : "";
+  const wonName = wonKingdom ? `${wonKingdom.name} ${reward.level.name}` : reward?.level?.name || "";
+  const banner = reward ? `<div class="ribbon celebrate-sparkle">Level Complete!</div><p class="win-line"><strong>Great job, ${esc(profile.name)}!</strong> You got ${reward.gems} gems${reward.item ? ` + ${esc(reward.item.name)}!` : "!"}${reward.rankUp ? ` New rank: ${esc(reward.rank.name)}!` : ""}</p><p>${"★".repeat(reward.stars)}${"☆".repeat(3 - reward.stars)} · ${esc(wonName)}${ending ? ` · ${esc(ending)}` : ""}</p><div class="win-actions"><button class="btn pink wide" type="button" data-action="next-level">Next</button><div class="win-row"><button class="btn gold" type="button" data-action="replay">Replay</button><button class="btn purple" type="button" data-action="kingdom-map">Map</button></div></div>` : "";
   const cards = items.filter((item) => !item.retired).map((item) => {
     const art = item.slot === "background"
       ? spriteURL(item.file || sceneFile("world", S.world))
@@ -425,6 +501,7 @@ function reviewHTML() {
 
 function helpHTML() {
   return `${topbar()}<section class="sheet"><h1>How to play</h1>
+    <p>Each planet has a kingdom for every topic. Each kingdom has 10 levels. Finish them all to open the next kingdom. Finish every Sugarnova kingdom to open Fructara.</p>
     <p>Swipe three matching candies. Clear the score before your moves run out.</p>
     <p>A locked power-up shows up at random. Solve the math to use it. A wrong answer or a timeout pops the power-up, then shows the right answer.</p>
     <p>Easy questions give about 20 seconds, medium about 40, and hard multi-step questions about 75.</p>
@@ -476,10 +553,10 @@ function questionInner(q, explained, auto = false) {
 
 function levelHTML() {
   const level = S.run.level;
-  const world = worldById(level.world);
+  const kingdom = kingdomById(level.kingdom);
   const picture = spriteURL(sceneFile(S.profile.avatar.background, level.world));
   return `<section class="level-screen candy-stage" style="background-image:url('${picture}')"><div class="scene-wash"></div>
-    <header class="level-top">${playerChip(S.profile)}<div class="ribbon level-title">${esc(world.name)} - Level ${level.n}</div><span class="gem-count">${gemSVG(22)} <b data-gems>${S.profile.gems}</b></span>${soundButton()}</header>
+    <header class="level-top">${playerChip(S.profile)}<div class="ribbon level-title">${esc(kingdom.name)} - Level ${level.n}</div><span class="gem-count">${gemSVG(22)} <b data-gems>${S.profile.gems}</b></span>${soundButton()}</header>
     <div class="hud"><div class="moves-pill">MOVES LEFT<b data-moves>${S.run.state.movesLeft}</b></div><div class="goal-pill"><small>${esc(level.goal.label)}</small><div class="bar"><span data-goal-bar></span></div><b data-goal></b></div></div>
     <p style="text-align:center;margin:4px 0;font-weight:700">${esc(level.name)} · ${esc(level.blurb)}</p>
     <div class="board-wrap"><div class="board"></div></div>
@@ -493,7 +570,7 @@ function render() {
   const toastEl = document.getElementById("toast");
   if (toastEl) toastEl.hidden = true;
   const root = document.getElementById("app");
-  const screens = { login: loginHTML, greet: greetHTML, story: storyHTML, planets: planetsHTML, map: mapHTML, shop: shopHTML, profile: profileHTML, board: boardHTML, review: reviewHTML, help: helpHTML, cert: certHTML };
+  const screens = { login: loginHTML, greet: greetHTML, story: storyHTML, tale: taleHTML, planets: planetsHTML, kingdoms: kingdomsHTML, map: mapHTML, shop: shopHTML, profile: profileHTML, board: boardHTML, review: reviewHTML, help: helpHTML, cert: certHTML };
   if (S.screen === "level") {
     root.innerHTML = `<div class="sky playing">${levelHTML()}</div>`;
     requestAnimationFrame(() => {
@@ -819,6 +896,7 @@ function closeWrongPower() {
 }
 
 function onWin() {
+  overlay("");
   audio.win();
   const level = S.run.level;
   const stars = starsFor(level, S.run.state);
@@ -838,24 +916,44 @@ function showLose() {
   overlay(`<div class="modal-back"><div class="modal"><h2>Out of moves</h2><p>${esc(S.profile.name)}, ${esc(level.name)} is still waiting. Your score was ${S.run.state.score.toLocaleString("en-US")}.</p><button class="btn pink wide" type="button" data-action="retry">Try again</button><button class="btn purple wide" type="button" data-action="give-up">Back to map</button></div></div>`);
 }
 
+function goNextLevel() {
+  const level = S.celebrate?.level;
+  if (!level?.id) return go("kingdoms");
+  const following = nextLevel(level);
+  if (following) return startLevel(following.id);
+  const kingdom = kingdomById(level.kingdom);
+  const next = kingdom && nextKingdom(kingdom);
+  if (!next) return go("kingdoms");
+  S.kingdom = next.id;
+  S.world = next.world;
+  openTale("kingdom");
+}
+
 function startLevel(id) {
   const level = LEVELS.find((item) => item.id === id);
   if (!level) return;
-  const levels = levelsIn(level.world);
-  const previous = levels.find((item) => item.n === level.n - 1);
-  if (previous && !(S.profile.levels[previous.id]?.stars > 0)) {
-    toast("Clear the earlier level first.");
-    return;
-  }
   const planet = worldById(level.world);
   if (planet?.locked) {
     toast("Coming soon.");
     return;
   }
-  if (level.world === 2 && worldStars(S.profile, 1) < 8) {
-    toast("Earn 8 stars on Sugarnova to open Fructara.");
+  if (!planetOpen(S.profile, level.world)) {
+    toast("Finish every Sugarnova kingdom to open Fructara.");
     return;
   }
+  const kingdom = kingdomById(level.kingdom);
+  if (!kingdomOpen(S.profile, kingdom)) {
+    toast("Finish all 10 levels in the previous kingdom.");
+    return;
+  }
+  const levels = levelsInKingdom(level.kingdom);
+  const previous = levels.find((item) => item.n === level.n - 1);
+  if (previous && !(S.profile.levels[previous.id]?.stars > 0)) {
+    toast("Clear the earlier level first.");
+    return;
+  }
+  S.kingdom = level.kingdom;
+  S.world = level.world;
   S.run = { level, state: createState(level, (Date.now() + level.n * 97) >>> 0), used: new Set(), lock: null, movesUsed: 0 };
   S.question = null;
   S.selected = null;
@@ -1017,11 +1115,46 @@ function onClick(event) {
       toast("Coming soon.");
       return;
     }
-    if (world.id === 2 && worldStars(S.profile, 1) < 8) {
-      toast("Earn 8 stars on Sugarnova to open Fructara.");
+    if (!planetOpen(S.profile, world.id)) {
+      toast("Finish every Sugarnova kingdom to open Fructara.");
       return;
     }
     S.world = world.id;
+    S.kingdom = kingdomsIn(world.id)[0].id;
+    if (!S.profile.seenPlanets[world.id]) openTale("planet");
+    else go("kingdoms");
+  } else if (action === "kingdoms") go("kingdoms");
+  else if (action === "pick-kingdom") {
+    const kingdom = kingdomById(button.dataset.id);
+    if (!kingdom || !kingdomOpen(S.profile, kingdom)) {
+      toast("Finish all 10 levels in the previous kingdom.");
+      return;
+    }
+    S.kingdom = kingdom.id;
+    S.world = kingdom.world;
+    if (!S.profile.seenKingdoms[kingdom.id]) openTale("kingdom");
+    else go("map");
+  } else if (action === "planet-story") openTale("planet", "kingdoms");
+  else if (action === "kingdom-story") openTale("kingdom", "map");
+  else if (action === "tale-skip") finishTale();
+  else if (action === "tale-next") {
+    const slides = taleSlides();
+    const slide = slides[S.tale?.step || 0];
+    if (slide?.start || (S.tale?.step || 0) >= slides.length - 1) finishTale();
+    else {
+      S.tale.step += 1;
+      render();
+    }
+  } else if (action === "next-level") goNextLevel();
+  else if (action === "replay") {
+    const id = S.celebrate?.level?.id;
+    if (id) startLevel(id);
+  } else if (action === "kingdom-map") {
+    const level = S.celebrate?.level;
+    if (level?.kingdom) {
+      S.kingdom = level.kingdom;
+      S.world = level.world;
+    }
     go("map");
   }
   else if (action === "shop") go("shop");
@@ -1050,8 +1183,8 @@ function onClick(event) {
       toast("Coming soon.");
       return;
     }
-    if (world === 2 && worldStars(S.profile, 1) < 8) {
-      toast("Earn 8 stars on Sugarnova to open Fructara.");
+    if (world === 2 && !planetOpen(S.profile, 2)) {
+      toast("Finish every Sugarnova kingdom to open Fructara.");
       return;
     }
     S.world = world;
@@ -1196,6 +1329,7 @@ function boot() {
   app.addEventListener("input", onInput);
   app.addEventListener("pointerdown", (event) => {
     audio.unlock();
+    if (event.target.closest(".qcard, .modal, .modal-back")) return;
     const tile = event.target.closest(".tile");
     if (!tile || S.screen !== "level" || S.busy || S.question) return;
     S.pointer = { id: event.pointerId, x: event.clientX, y: event.clientY, r: Number(tile.dataset.r), c: Number(tile.dataset.c) };
@@ -1259,9 +1393,9 @@ function shotAPI() {
       if (screen !== "review") S.review = null;
       render();
     },
-    open(id = "nk-1") { startLevel(id); },
+    open(id = "k-angles-1") { startLevel(id); },
     ask() {
-      if (S.screen !== "level") startLevel("nk-1");
+      if (S.screen !== "level") startLevel("k-angles-1");
       S.run.lock = { cellId: S.run.state.grid[3][3].id, power: "bomb" };
       S.question = null;
       openQuestion();
@@ -1271,7 +1405,7 @@ function shotAPI() {
       resolvePlay("1");
     },
     win() {
-      if (S.screen !== "level") startLevel("nk-1");
+      if (S.screen !== "level") startLevel("k-angles-1");
       S.run.state.score = S.run.level.goal.target;
       S.run.state.movesLeft = 8;
       S.run.state.status = "won";
@@ -1300,7 +1434,7 @@ function shotAPI() {
     },
     practice(skill = "addition") { startReview(skill); },
     async play() {
-      if (S.screen !== "level") startLevel("nk-1");
+      if (S.screen !== "level") startLevel("k-angles-1");
       const move = hint(S.run.state);
       if (!move) return 0;
       await onSwap(move.r1, move.c1, move.r2, move.c2);

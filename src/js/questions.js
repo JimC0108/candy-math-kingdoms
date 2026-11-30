@@ -318,14 +318,15 @@ function triBySides(sides) {
   [4, 5, 6],
   [8, 8, 4],
   [3, 4, 5],
-  [2, 3, 6],
-  [1, 2, 3],
-  [4, 5, 10],
+  [4, 6, 7],
+  [6, 8, 8],
+  [5, 7, 9],
   [6, 7, 8],
   [10, 10, 12],
   [9, 9, 9],
 ].forEach((sides) => {
   const answer = triBySides(sides);
+  if (answer === "not a triangle") throw new Error(`invalid triangle ${sides}`);
   const why =
     answer === "not a triangle"
       ? `The two shorter sides must add up to more than the longest side. ${sides.join(" cm, ")} cm cannot close.`
@@ -338,7 +339,7 @@ function triBySides(sides) {
     answer,
     why,
     "mc",
-    ["equilateral", "isosceles", "scalene", "not a triangle"],
+    ["equilateral", "isosceles", "scalene"],
     "text",
   );
 });
@@ -1164,6 +1165,23 @@ function factorList(n) {
 for (const skill of SKILLS) {
   const count = questions.filter((q) => q.skill === skill.id).length;
   if (count < 8) throw new Error(`${skill.id} only has ${count}`);
+}
+
+for (const q of questions) {
+  if (q.spec?.op === "tri-sides") {
+    const [a, b, c] = [...q.spec.sides].sort((x, y) => x - y);
+    if (a <= 0 || a + b <= c) throw new Error(`impossible triangle ${q.spec.sides}`);
+  }
+  if (q.spec?.op === "tri-angles") {
+    const sum = q.spec.angles.reduce((total, n) => total + n, 0);
+    if (sum !== 180 || q.spec.angles.some((n) => n <= 0)) throw new Error(`impossible angles ${q.spec.angles}`);
+  }
+  if (q.spec?.op === "sub" && q.spec.a < q.spec.b) throw new Error(`negative difference ${q.spec.a}-${q.spec.b}`);
+  if (q.type === "mc") {
+    const choices = (q.choices || []).map(String);
+    if (!choices.includes(String(q.answer))) throw new Error(`answer missing from choices: ${q.prompt}`);
+    if (new Set(choices).size !== choices.length) throw new Error(`duplicate choices: ${q.prompt}`);
+  }
 }
 
 export const QUESTIONS = questions;

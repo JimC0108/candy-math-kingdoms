@@ -763,6 +763,50 @@ input[type="text"], input[type="password"], .draft {
   .node { width: 54px; height: 54px; margin: -27px 0 0 -27px; font-size: 22px; }
   .prompt { font-size: 18px; }
 }
+.kingdom-list { display: grid; gap: 8px; margin-top: 10px; }
+.kingdom-card {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  text-align: left;
+  background: white;
+  border: 3px solid #f3d4ea;
+  border-radius: 18px;
+  padding: 8px 10px;
+}
+.kingdom-card.locked { filter: grayscale(.45); }
+.k-num {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #efe4ff;
+  font-weight: 700;
+  flex: none;
+}
+.kingdom-card small { display: block; font-weight: 600; }
+.win-actions { display: grid; gap: 8px; margin: 8px 0 12px; }
+.win-row { display: flex; gap: 8px; }
+.win-row .btn { flex: 1; margin-top: 0; }
+.level-screen.asking.candy-stage > .qcard {
+  position: fixed;
+  z-index: 35;
+  left: 10px;
+  right: 10px;
+  top: 10px;
+  max-height: calc(100dvh - 20px);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  background: #fff8fd;
+  margin: 0;
+  padding: 28px 12px 14px;
+}
+.level-screen.asking .choice { min-height: 42px; }
+.level-screen.asking .figure { max-height: 84px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
@@ -805,7 +849,12 @@ input[type="text"], input[type="password"], .draft {
   <script>
 (() => {
   // js/questions.js
+  // Grade 4 math bank for Term 1 and Term 2 of the Revised K to 10
+  // (DepEd three-term budget of work). Every prompt is original.
+  // Each question carries a spec so tests can recompute the answer.
+
   var TIME_LIMIT = { easy: 20, medium: 40, hard: 75 };
+
   var SKILLS = [
     { id: "angles", term: 1, name: "Angles", lesson: "Right, acute, and obtuse angles" },
     { id: "triangles", term: 1, name: "Triangles", lesson: "Classify triangles by sides and angles" },
@@ -832,19 +881,23 @@ input[type="text"], input[type="password"], .draft {
     { id: "dissimilar", term: 2, name: "Dissimilar Fractions", lesson: "Compare and order unlike fractions" },
     { id: "equivalent", term: 2, name: "Equivalent Fractions", lesson: "Equivalent fractions and simplest form" },
     { id: "factors", term: 2, name: "Factors", lesson: "Factors of numbers up to 100" },
-    { id: "multiples", term: 2, name: "Multiples", lesson: "Multiples of numbers up to 100" }
+    { id: "multiples", term: 2, name: "Multiples", lesson: "Multiples of numbers up to 100" },
   ];
+
   function fmt(n) {
     return Number(n).toLocaleString("en-US");
   }
+
   function displayChoice(question, canonical) {
     if (question.answerFormat === "integer" && /^-?\d+$/.test(String(canonical))) {
       return fmt(canonical);
     }
     return String(canonical);
   }
+
   var ONES = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"];
   var TENS = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
+
   function chunkWords(n) {
     let s = "";
     if (n >= 100) {
@@ -858,27 +911,31 @@ input[type="text"], input[type="password"], .draft {
     } else if (n > 0) s += ONES[n];
     return s;
   }
+
   function numberToWords(n) {
     if (n === 0) return "zero";
-    if (n === 1e6) return "one million";
+    if (n === 1000000) return "one million";
     const parts = [];
-    if (n >= 1e3) {
-      parts.push(chunkWords(Math.floor(n / 1e3)) + " thousand");
-      n %= 1e3;
+    if (n >= 1000) {
+      parts.push(chunkWords(Math.floor(n / 1000)) + " thousand");
+      n %= 1000;
     }
     if (n) parts.push(chunkWords(n));
     return parts.join(" ");
   }
+
   function roundTo(n, place) {
     const up = Math.floor(n / place);
     const rem = n % place;
     if (rem * 2 >= place) return (up + 1) * place;
     return up * place;
   }
+
   function roundLargest(n) {
     const place = 10 ** (String(Math.trunc(n)).length - 1);
     return roundTo(n, place);
   }
+
   function gcd(a, b) {
     a = Math.abs(a);
     b = Math.abs(b);
@@ -889,6 +946,7 @@ input[type="text"], input[type="password"], .draft {
     }
     return a || 1;
   }
+
   function fracStr(n, d) {
     if (d < 0) {
       n = -n;
@@ -904,12 +962,14 @@ input[type="text"], input[type="password"], .draft {
     if (r === 0) return String(w);
     return `${w} ${r}/${d}`;
   }
+
   function improperStr(n, d) {
     const g = gcd(n, d);
     return `${n / g}/${d / g}`;
   }
+
   function evalExpr(tokens) {
-    const flat = tokens.map((t) => Array.isArray(t) ? evalExpr(t) : t);
+    const flat = tokens.map((t) => (Array.isArray(t) ? evalExpr(t) : t));
     const stack = [];
     for (let i = 0; i < flat.length; i++) {
       const t = flat[i];
@@ -928,32 +988,39 @@ input[type="text"], input[type="password"], .draft {
     }
     return result;
   }
+
   function formatExpr(tokens) {
-    return tokens.map((t) => {
-      if (Array.isArray(t)) return `(${formatExpr(t)})`;
-      if (t === "*") return "\xD7";
-      if (t === "/") return "\xF7";
-      if (t === "-") return "\u2212";
-      if (t === "+") return "+";
-      return fmt(t);
-    }).join(" ");
+    return tokens
+      .map((t) => {
+        if (Array.isArray(t)) return `(${formatExpr(t)})`;
+        if (t === "*") return "×";
+        if (t === "/") return "÷";
+        if (t === "-") return "−";
+        if (t === "+") return "+";
+        return fmt(t);
+      })
+      .join(" ");
   }
+
   function fmtTime(h, m) {
     const suffix = h >= 12 ? "p.m." : "a.m.";
     let hr = h % 12;
     if (hr === 0) hr = 12;
     return `${hr}:${String(m).padStart(2, "0")} ${suffix}`;
   }
+
   var PLACE_NAME = {
     1: "ones",
     10: "tens",
     100: "hundreds",
-    1e3: "thousands",
-    1e4: "ten thousands",
-    1e5: "hundred thousands"
+    1000: "thousands",
+    10000: "ten thousands",
+    100000: "hundred thousands",
   };
+
   var questions = [];
   var seq = 0;
+
   function push(entry) {
     if (!entry.explain || entry.explain.length < 12) throw new Error(`short explain ${entry.id}`);
     if (!entry.answer && entry.answer !== 0) throw new Error(`missing answer ${entry.id}`);
@@ -966,8 +1033,9 @@ input[type="text"], input[type="password"], .draft {
     }
     questions.push(entry);
   }
+
   function intChoices(n) {
-    const deltas = [10, -10, 100, -100, 1e3, -1e3, 9, -9, 20, -20, 2, -1, 50, -50];
+    const deltas = [10, -10, 100, -100, 1000, -1000, 9, -9, 20, -20, 2, -1, 50, -50];
     const out = [n];
     for (const d of deltas) {
       const v = n + d;
@@ -977,6 +1045,7 @@ input[type="text"], input[type="password"], .draft {
     if (out.length < 4) throw new Error("choices for " + n);
     return out.map(String);
   }
+
   function digitChoices(d) {
     const out = [d];
     for (const v of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]) {
@@ -985,15 +1054,17 @@ input[type="text"], input[type="password"], .draft {
     }
     return out.map(String);
   }
+
   function base(skill, difficulty, spec) {
     return {
       id: `${skill}-${++seq}`,
       term: SKILLS.find((s) => s.id === skill).term,
       skill,
       difficulty,
-      spec
+      spec,
     };
   }
+
   function addCalc(skill, difficulty, spec, prompt, answer, explain, type, choices, format) {
     const row = {
       ...base(skill, difficulty, spec),
@@ -1001,22 +1072,25 @@ input[type="text"], input[type="password"], .draft {
       prompt,
       answer: String(answer),
       explain,
-      answerFormat: format || (type === "numeric" ? "integer" : "text")
+      answerFormat: format || (type === "numeric" ? "integer" : "text"),
     };
     if (type === "mc") row.choices = choices || intChoices(Number(answer));
     push(row);
   }
+
   function angleKind(deg) {
     if (deg === 90) return "right";
     if (deg < 90) return "acute";
     if (deg < 180) return "obtuse";
     throw new Error("angle " + deg);
   }
+
   var ANGLE_WHY = {
-    acute: "less than 90\xB0. A right angle is a square corner.",
-    right: "exactly 90\xB0, like the corner of a book.",
-    obtuse: "greater than 90\xB0 and less than 180\xB0."
+    acute: "less than 90°. A right angle is a square corner.",
+    right: "exactly 90°, like the corner of a book.",
+    obtuse: "greater than 90° and less than 180°.",
   };
+
   [15, 45, 60, 89, 90, 91, 100, 120, 135, 150, 170, 35].forEach((deg, i) => {
     const kind = angleKind(deg);
     const difficulty = deg === 89 || deg === 91 || deg === 170 ? "medium" : "easy";
@@ -1024,19 +1098,20 @@ input[type="text"], input[type="password"], .draft {
       "angles",
       difficulty,
       { op: "angle-type", deg },
-      `What kind of angle measures ${deg}\xB0?`,
+      `What kind of angle measures ${deg}°?`,
       kind,
-      `A ${deg}\xB0 angle is ${kind} because it is ${ANGLE_WHY[kind]}`,
+      `A ${deg}° angle is ${kind} because it is ${ANGLE_WHY[kind]}`,
       "mc",
       ["acute", "right", "obtuse"],
-      "text"
+      "text",
     );
   });
+
   [
     { want: "obtuse", options: [30, 90, 137, 80] },
     { want: "acute", options: [95, 90, 20, 110] },
     { want: "right", options: [80, 90, 100, 45] },
-    { want: "acute", options: [179, 90, 1, 91] }
+    { want: "acute", options: [179, 90, 1, 91] },
   ].forEach(({ want, options }) => {
     const hit = options.find((d) => angleKind(d) === want);
     addCalc(
@@ -1044,37 +1119,39 @@ input[type="text"], input[type="password"], .draft {
       "easy",
       { op: "which-angle", want, options },
       `Which measure is an ${want} angle?`,
-      `${hit}\xB0`,
-      `${hit}\xB0 is ${want} because it is ${ANGLE_WHY[want]}`,
+      `${hit}°`,
+      `${hit}° is ${want} because it is ${ANGLE_WHY[want]}`,
       "mc",
-      options.map((d) => `${d}\xB0`),
-      "text"
+      options.map((d) => `${d}°`),
+      "text",
     );
   });
+
   [
-    ["right-angle-degrees", "How many degrees are in a right angle?", "90", ["45", "90", "180", "360"], "A right angle is a square corner. It measures 90\xB0."],
-    ["triangle-angle-sum", "What is the sum of the interior angles of any triangle?", "180", ["90", "180", "270", "360"], "The three angles inside every triangle add up to 180\xB0."],
+    ["right-angle-degrees", "How many degrees are in a right angle?", "90", ["45", "90", "180", "360"], "A right angle is a square corner. It measures 90°."],
+    ["triangle-angle-sum", "What is the sum of the interior angles of any triangle?", "180", ["90", "180", "270", "360"], "The three angles inside every triangle add up to 180°."],
     ["quad-sides", "How many sides does every quadrilateral have?", "4", ["3", "4", "5", "6"], "Quad means four. Every quadrilateral has 4 sides."],
     ["square-id", "Which shape has 4 equal sides and 4 right angles?", "square", ["square", "rectangle", "trapezoid", "rhombus"], "A square has equal sides and square corners. A rhombus has equal sides but not always right angles."],
     ["rectangle-id", "Which shape has 4 right angles and opposite sides equal, but not all four sides equal?", "rectangle", ["square", "rectangle", "trapezoid", "triangle"], "A rectangle has four square corners. If all sides were equal it would be a square."],
-    ["rhombus-id", "Which shape has 4 equal sides and does not need right angles?", "rhombus", ["rhombus", "trapezoid", "rectangle", "triangle"], "A rhombus has 4 equal sides. Its corners do not have to be 90\xB0."],
+    ["rhombus-id", "Which shape has 4 equal sides and does not need right angles?", "rhombus", ["rhombus", "trapezoid", "rectangle", "triangle"], "A rhombus has 4 equal sides. Its corners do not have to be 90°."],
     ["trapezoid-id", "Which shape has exactly one pair of parallel sides?", "trapezoid", ["square", "rectangle", "parallelogram", "trapezoid"], "A trapezoid has exactly one pair of parallel sides."],
     ["parallelogram-id", "Which shape has two pairs of parallel sides and no right angles required?", "parallelogram", ["parallelogram", "trapezoid", "triangle", "circle"], "Both pairs of sides in a parallelogram are parallel."],
     ["equilateral-id", "What do we call a triangle with all three sides equal?", "equilateral", ["equilateral", "isosceles", "scalene", "right"], "Equilateral means all sides are equal."],
     ["isosceles-id", "What do we call a triangle with exactly two sides equal?", "isosceles", ["equilateral", "isosceles", "scalene", "obtuse"], "Isosceles means exactly two sides match."],
     ["scalene-id", "What do we call a triangle with all sides different lengths?", "scalene", ["equilateral", "isosceles", "scalene", "right"], "Scalene means no sides are the same length."],
-    ["acute-tri", "What do we call a triangle whose angles are all less than 90\xB0?", "acute", ["acute", "right", "obtuse", "scalene"], "If every angle is less than 90\xB0, the triangle is acute."],
-    ["right-tri", "What do we call a triangle with one 90\xB0 angle?", "right", ["acute", "right", "obtuse", "equilateral"], "One right angle makes a right triangle."],
-    ["obtuse-tri", "What do we call a triangle with one angle greater than 90\xB0?", "obtuse", ["acute", "right", "obtuse", "equilateral"], "One obtuse angle makes an obtuse triangle."],
+    ["acute-tri", "What do we call a triangle whose angles are all less than 90°?", "acute", ["acute", "right", "obtuse", "scalene"], "If every angle is less than 90°, the triangle is acute."],
+    ["right-tri", "What do we call a triangle with one 90° angle?", "right", ["acute", "right", "obtuse", "equilateral"], "One right angle makes a right triangle."],
+    ["obtuse-tri", "What do we call a triangle with one angle greater than 90°?", "obtuse", ["acute", "right", "obtuse", "equilateral"], "One obtuse angle makes an obtuse triangle."],
     ["mdas-order", "In MDAS, which operations do you do first?", "multiplication and division", ["addition and subtraction", "multiplication and division", "only the first number", "only subtraction"], "MDAS: multiply or divide from left to right first, then add or subtract from left to right."],
     ["rect-right-angles", "How many right angles does a rectangle have?", "4", ["2", "3", "4", "6"], "Every corner of a rectangle is a right angle, so there are 4."],
     ["trap-parallel-pairs", "How many pairs of parallel sides does a trapezoid have?", "1", ["0", "1", "2", "4"], "A trapezoid has exactly one pair of parallel sides."],
     ["para-parallel-pairs", "How many pairs of parallel sides does a parallelogram have?", "2", ["0", "1", "2", "4"], "A parallelogram has two pairs of parallel sides."],
-    ["which-quad", "Which of these shapes is a quadrilateral?", "trapezoid", ["triangle", "trapezoid", "circle", "pentagon"], "A trapezoid has 4 sides, so it is a quadrilateral."]
+    ["which-quad", "Which of these shapes is a quadrilateral?", "trapezoid", ["triangle", "trapezoid", "circle", "pentagon"], "A trapezoid has 4 sides, so it is a quadrilateral."],
   ].forEach(([key, prompt, answer, choices, explain]) => {
     const skill = key.startsWith("mdas") ? "mdas" : key.includes("tri") || key.startsWith("equilateral") || key.startsWith("iso") || key.startsWith("scalene") || key === "triangle-angle-sum" ? "triangles" : key.includes("square") || key.includes("rect") || key.includes("rhomb") || key.includes("trap") || key.includes("para") || key === "quad-sides" || key === "which-quad" ? "quads" : "angles";
     addCalc(skill, "easy", { op: "fact", key }, prompt, answer, explain, "mc", choices, "text");
   });
+
   function triBySides(sides) {
     const [a, b, c] = [...sides].sort((x, y) => x - y);
     if (a + b <= c) return "not a triangle";
@@ -1082,6 +1159,7 @@ input[type="text"], input[type="password"], .draft {
     if (sides[0] === sides[1] || sides[1] === sides[2] || sides[0] === sides[2]) return "isosceles";
     return "scalene";
   }
+
   [
     [5, 5, 5],
     [6, 6, 6],
@@ -1091,15 +1169,19 @@ input[type="text"], input[type="password"], .draft {
     [4, 5, 6],
     [8, 8, 4],
     [3, 4, 5],
-    [2, 3, 6],
-    [1, 2, 3],
-    [4, 5, 10],
+    [4, 6, 7],
+    [6, 8, 8],
+    [5, 7, 9],
     [6, 7, 8],
     [10, 10, 12],
-    [9, 9, 9]
+    [9, 9, 9],
   ].forEach((sides) => {
     const answer = triBySides(sides);
-    const why = answer === "not a triangle" ? `The two shorter sides must add up to more than the longest side. ${sides.join(" cm, ")} cm cannot close.` : `Sides ${sides.join(" cm, ")} cm make a ${answer} triangle.`;
+    if (answer === "not a triangle") throw new Error(`invalid triangle ${sides}`);
+    const why =
+      answer === "not a triangle"
+        ? `The two shorter sides must add up to more than the longest side. ${sides.join(" cm, ")} cm cannot close.`
+        : `Sides ${sides.join(" cm, ")} cm make a ${answer} triangle.`;
     addCalc(
       "triangles",
       answer === "not a triangle" ? "medium" : "easy",
@@ -1108,15 +1190,17 @@ input[type="text"], input[type="password"], .draft {
       answer,
       why,
       "mc",
-      ["equilateral", "isosceles", "scalene", "not a triangle"],
-      "text"
+      ["equilateral", "isosceles", "scalene"],
+      "text",
     );
   });
+
   function triByAngles(angles) {
     if (angles.some((a) => a === 90)) return "right";
     if (angles.some((a) => a > 90)) return "obtuse";
     return "acute";
   }
+
   [
     [60, 60, 60],
     [50, 60, 70],
@@ -1127,65 +1211,69 @@ input[type="text"], input[type="password"], .draft {
     [80, 80, 20],
     [91, 44, 45],
     [89, 46, 45],
-    [70, 55, 55]
+    [70, 55, 55],
   ].forEach((angles) => {
     const answer = triByAngles(angles);
     addCalc(
       "triangles",
       angles.some((a) => a === 89 || a === 91) ? "medium" : "easy",
       { op: "tri-angles", angles },
-      `A triangle has angles ${angles[0]}\xB0, ${angles[1]}\xB0, and ${angles[2]}\xB0. What kind of triangle is it?`,
+      `A triangle has angles ${angles[0]}°, ${angles[1]}°, and ${angles[2]}°. What kind of triangle is it?`,
       answer,
-      `The angles add to ${angles[0] + angles[1] + angles[2]}\xB0. This triangle is ${answer}.`,
+      `The angles add to ${angles[0] + angles[1] + angles[2]}°. This triangle is ${answer}.`,
       "mc",
       ["acute", "right", "obtuse"],
-      "text"
+      "text",
     );
   });
+
   function peri(skill, difficulty, parts, prompt, explain) {
     const answer = parts.reduce((s, n) => s + n, 0);
     addCalc(skill, difficulty, { op: "peri", parts }, prompt, answer, explain, difficulty === "easy" ? "mc" : "numeric", difficulty === "easy" ? intChoices(answer) : null, "integer");
   }
+
   peri("perimeter", "easy", [7, 7, 7, 7], "A square has sides of 7 cm. What is its perimeter in centimeters?", "A square has 4 equal sides. 7 + 7 + 7 + 7 = 28 cm.");
-  peri("perimeter", "easy", [12, 12, 12, 12], "A square tile is 12 cm on each side. What is its perimeter in centimeters?", "4 \xD7 12 = 48 cm.");
-  peri("perimeter", "easy", [9, 9, 9, 9], "A rhombus has sides of 9 cm. What is its perimeter in centimeters?", "All 4 sides match. 4 \xD7 9 = 36 cm.");
+  peri("perimeter", "easy", [12, 12, 12, 12], "A square tile is 12 cm on each side. What is its perimeter in centimeters?", "4 × 12 = 48 cm.");
+  peri("perimeter", "easy", [9, 9, 9, 9], "A rhombus has sides of 9 cm. What is its perimeter in centimeters?", "All 4 sides match. 4 × 9 = 36 cm.");
   peri("perimeter", "medium", [8, 3, 8, 3], "A rectangle is 8 cm long and 3 cm wide. What is its perimeter in centimeters?", "Add all four sides: 8 + 3 + 8 + 3 = 22 cm.");
   peri("perimeter", "medium", [15, 6, 15, 6], "A rectangle is 15 m long and 6 m wide. What is its perimeter in meters?", "15 + 6 + 15 + 6 = 42 m.");
   peri("perimeter", "medium", [20, 10, 20, 10], "The school garden is a rectangle 20 m by 10 m. What is its perimeter in meters?", "Go around the garden: 20 + 10 + 20 + 10 = 60 m.");
   peri("perimeter", "medium", [6, 4, 6, 4], "A parallelogram has side lengths 6 cm and 4 cm. What is its perimeter in centimeters?", "Opposite sides match. 6 + 4 + 6 + 4 = 20 cm.");
-  peri("perimeter", "medium", [13, 13, 13, 13], "Each side of a rhombus poster is 13 cm. What is its perimeter in centimeters?", "4 \xD7 13 = 52 cm.");
+  peri("perimeter", "medium", [13, 13, 13, 13], "Each side of a rhombus poster is 13 cm. What is its perimeter in centimeters?", "4 × 13 = 52 cm.");
   peri("perimeter", "medium", [5, 8, 5, 12], "A trapezoid has sides 5 cm, 8 cm, 5 cm, and 12 cm. What is its perimeter in centimeters?", "Add every side: 5 + 8 + 5 + 12 = 30 cm.");
   peri("perimeter", "hard", [8, 8, 8, 5, 5], "A house shape is a square of side 8 cm with a triangular roof. The two roof slopes are 5 cm each. The roof base is shared with the square, so it is not part of the outside. What is the perimeter in centimeters?", "Walk the outside only: three sides of the square and two roof slopes. 8 + 8 + 8 + 5 + 5 = 34 cm.");
   peri("perimeter", "hard", [10, 10, 10, 6, 6], "A bigger house shape has a square of side 10 cm and two roof slopes of 6 cm. The shared base is not part of the perimeter. What is the perimeter in centimeters?", "10 + 10 + 10 + 6 + 6 = 42 cm.");
   peri("perimeter", "hard", [9, 4, 3, 5, 6, 9], "The outer sides of an L-shaped figure are 9 cm, 4 cm, 3 cm, 5 cm, 6 cm, and 9 cm. What is the perimeter in centimeters?", "Add the outer sides: 9 + 4 + 3 + 5 + 6 + 9 = 36 cm.");
   peri("perimeter", "hard", [8, 3, 5, 4, 3, 7], "An L-shaped path has outer sides 8 m, 3 m, 5 m, 4 m, 3 m, and 7 m. What is the perimeter in meters?", "8 + 3 + 5 + 4 + 3 + 7 = 30 m.");
   peri("perimeter", "medium", [25, 14, 25, 14], "Andrea's garden is 25 m long and 14 m wide. What is the perimeter in meters?", "25 + 14 + 25 + 14 = 78 m.");
-  var WORD_NUMS = [233930, 48029, 1e6, 1e3, 25e3, 104, 5e5, 618, 7004, 12045];
+
+  var WORD_NUMS = [233930, 48029, 1000000, 1000, 25000, 104, 500000, 618, 7004, 12045];
   WORD_NUMS.forEach((n, i) => {
     const words = numberToWords(n);
-    const nearby = [n, n === 1e6 ? 999e3 : n + 1e3, n >= 100 ? n - 20 : n + 7, n >= 1e3 ? n + 100 : n + 11];
+    const nearby = [n, n === 1000000 ? 999000 : n + 1000, n >= 100 ? n - 20 : n + 7, n >= 1000 ? n + 100 : n + 11];
     const uniq = [...new Set(nearby)].slice(0, 4).map(String);
     while (uniq.length < 4) uniq.push(String(n + uniq.length * 3));
     if (i % 2 === 0) {
-      const wordChoices = [.../* @__PURE__ */ new Set([words, numberToWords(nearby[1]), numberToWords(Math.max(0, nearby[2])), numberToWords(nearby[3])])];
-      addCalc("words", n >= 1e5 ? "medium" : "easy", { op: "words", n, mode: "to-words" }, `How do you write ${fmt(n)} in words?`, words, `${fmt(n)} is written "${words}".`, "mc", wordChoices, "text");
+      const wordChoices = [...new Set([words, numberToWords(nearby[1]), numberToWords(Math.max(0, nearby[2])), numberToWords(nearby[3])])];
+      addCalc("words", n >= 100000 ? "medium" : "easy", { op: "words", n, mode: "to-words" }, `How do you write ${fmt(n)} in words?`, words, `${fmt(n)} is written "${words}".`, "mc", wordChoices, "text");
     } else {
-      addCalc("words", n >= 1e5 ? "medium" : "easy", { op: "words", n, mode: "to-num" }, `Which number is written "${words}"?`, String(n), `"${words}" is ${fmt(n)}.`, "mc", uniq, "integer");
+      addCalc("words", n >= 100000 ? "medium" : "easy", { op: "words", n, mode: "to-num" }, `Which number is written "${words}"?`, String(n), `"${words}" is ${fmt(n)}.`, "mc", uniq, "integer");
     }
   });
+
   [
-    [482039, 1e3, "value"],
-    [482039, 1e4, "digit"],
-    [105280, 1e4, "digit"],
-    [105280, 1e3, "value"],
-    [760014, 1e5, "value"],
-    [760014, 1e5, "digit"],
+    [482039, 1000, "value"],
+    [482039, 10000, "digit"],
+    [105280, 10000, "digit"],
+    [105280, 1000, "value"],
+    [760014, 100000, "value"],
+    [760014, 100000, "digit"],
     [333333, 1, "digit"],
     [333333, 10, "value"],
     [254819, 100, "value"],
-    [617452, 1e4, "digit"],
-    [840263, 1e3, "value"],
-    [125e3, 1e5, "digit"]
+    [617452, 10000, "digit"],
+    [840263, 1000, "value"],
+    [125000, 100000, "digit"],
   ].forEach(([n, place, ask]) => {
     const digit = Math.floor(n / place) % 10;
     const value = digit * place;
@@ -1193,41 +1281,47 @@ input[type="text"], input[type="password"], .draft {
     const name = PLACE_NAME[place];
     const prompt = ask === "digit" ? `In ${fmt(n)}, what digit is in the ${name} place?` : `In ${fmt(n)}, what is the value of the digit in the ${name} place?`;
     const explain = ask === "digit" ? `The ${name} digit in ${fmt(n)} is ${digit}.` : `The ${name} digit is ${digit}, so its value is ${fmt(value)}.`;
-    addCalc("place", n >= 1e5 ? "medium" : "easy", { op: "place", n, place, ask }, prompt, answer, explain, ask === "digit" ? "mc" : "numeric", ask === "digit" ? digitChoices(digit) : null, "integer");
+    addCalc("place", n >= 100000 ? "medium" : "easy", { op: "place", n, place, ask }, prompt, answer, explain, ask === "digit" ? "mc" : "numeric", ask === "digit" ? digitChoices(digit) : null, "integer");
   });
+
   [
-    [1e5, 99999],
-    [25e4, 25e4],
+    [100000, 99999],
+    [250000, 250000],
     [48029, 48092],
-    [105e3, 15e4],
-    [999999, 1e6],
+    [105000, 150000],
+    [999999, 1000000],
     [320450, 320449],
-    [7e4, 69999],
-    [618e3, 618e3],
+    [70000, 69999],
+    [618000, 618000],
     [48215, 48251],
-    [8e5, 799999]
+    [800000, 799999],
   ].forEach(([a, b]) => {
     const answer = a === b ? "=" : a > b ? ">" : "<";
     const word = answer === "=" ? "equal to" : answer === ">" ? "greater than" : "less than";
-    addCalc("compare", a >= 1e5 ? "medium" : "easy", { op: "compare", a, b }, `Compare. Choose <, >, or =.  ${fmt(a)}  ?  ${fmt(b)}`, answer, `${fmt(a)} is ${word} ${fmt(b)}.`, "mc", ["<", ">", "="], "text");
+    addCalc("compare", a >= 100000 ? "medium" : "easy", { op: "compare", a, b }, `Compare. Choose <, >, or =.  ${fmt(a)}  ?  ${fmt(b)}`, answer, `${fmt(a)} is ${word} ${fmt(b)}.`, "mc", ["<", ">", "="], "text");
   });
+
   [
-    [148029, 1e5],
-    [15e4, 2e5],
-    [864200, 9e5],
+    [148029, 100000],
+    [150000, 200000],
+    [864200, 900000],
     [34999, 0],
-    [95e4, 1e6],
-    [449999, 4e5],
-    [5e4, 1e5],
-    [12e4, 1e5],
-    [275e3, 3e5],
-    [99999, 1e5]
+    [950000, 1000000],
+    [449999, 400000],
+    [50000, 100000],
+    [120000, 100000],
+    [275000, 300000],
+    [99999, 100000],
   ].forEach(([n, expected], i) => {
-    const got = roundTo(n, 1e5);
+    const got = roundTo(n, 100000);
     if (got !== expected) throw new Error(`round check ${n} got ${got}`);
-    const explain = n === 34999 ? "34,999 is less than halfway to 100,000, so it rounds down to 0." : `Look at the ten-thousands place. ${fmt(n)} rounds to ${fmt(got)}.`;
-    addCalc("round", n < 1e5 ? "hard" : "medium", { op: "round", n, place: 1e5 }, `Round ${fmt(n)} to the nearest hundred thousand.`, got, explain, i % 2 === 0 ? "mc" : "numeric", i % 2 === 0 ? intChoices(got) : null, "integer");
+    const explain =
+      n === 34999
+        ? "34,999 is less than halfway to 100,000, so it rounds down to 0."
+        : `Look at the ten-thousands place. ${fmt(n)} rounds to ${fmt(got)}.`;
+    addCalc("round", n < 100000 ? "hard" : "medium", { op: "round", n, place: 100000 }, `Round ${fmt(n)} to the nearest hundred thousand.`, got, explain, i % 2 === 0 ? "mc" : "numeric", i % 2 === 0 ? intChoices(got) : null, "integer");
   });
+
   var estimateCount = 0;
   function addEstimate(kind, a, b, difficulty) {
     let answer;
@@ -1243,24 +1337,25 @@ input[type="text"], input[type="password"], .draft {
       const ra = roundLargest(a);
       const rb = roundLargest(b);
       answer = ra - rb;
-      prompt = `Estimate ${fmt(a)} \u2212 ${fmt(b)} by rounding each number to its largest place value.`;
-      explain = `${fmt(a)} rounds to ${fmt(ra)} and ${fmt(b)} rounds to ${fmt(rb)}. ${fmt(ra)} \u2212 ${fmt(rb)} = ${fmt(answer)}.`;
+      prompt = `Estimate ${fmt(a)} − ${fmt(b)} by rounding each number to its largest place value.`;
+      explain = `${fmt(a)} rounds to ${fmt(ra)} and ${fmt(b)} rounds to ${fmt(rb)}. ${fmt(ra)} − ${fmt(rb)} = ${fmt(answer)}.`;
     } else if (kind === "prod") {
       const ra = roundLargest(a);
       const rb = roundLargest(b);
       answer = ra * rb;
-      prompt = `Estimate ${fmt(a)} \xD7 ${fmt(b)} by rounding each number to its largest place value.`;
-      explain = `${fmt(a)} rounds to ${fmt(ra)} and ${fmt(b)} rounds to ${fmt(rb)}. ${fmt(ra)} \xD7 ${fmt(rb)} = ${fmt(answer)}.`;
+      prompt = `Estimate ${fmt(a)} × ${fmt(b)} by rounding each number to its largest place value.`;
+      explain = `${fmt(a)} rounds to ${fmt(ra)} and ${fmt(b)} rounds to ${fmt(rb)}. ${fmt(ra)} × ${fmt(rb)} = ${fmt(answer)}.`;
     } else {
       const ra = roundTo(a, 10);
       const rb = roundTo(b, 10);
       answer = ra / rb;
-      prompt = `Estimate ${fmt(a)} \xF7 ${fmt(b)}. Round each number to the nearest ten, then divide.`;
-      explain = `${fmt(a)} rounds to ${fmt(ra)} and ${fmt(b)} rounds to ${fmt(rb)}. ${fmt(ra)} \xF7 ${fmt(rb)} = ${fmt(answer)}.`;
+      prompt = `Estimate ${fmt(a)} ÷ ${fmt(b)}. Round each number to the nearest ten, then divide.`;
+      explain = `${fmt(a)} rounds to ${fmt(ra)} and ${fmt(b)} rounds to ${fmt(rb)}. ${fmt(ra)} ÷ ${fmt(rb)} = ${fmt(answer)}.`;
     }
     const mc = estimateCount++ % 2 === 0;
     addCalc("estimate", difficulty, { op: `estimate-${kind}`, a, b }, prompt, answer, explain, mc ? "mc" : "numeric", mc ? intChoices(answer) : null, "integer");
   }
+
   addEstimate("sum", 48029, 233930, "medium");
   addEstimate("sum", 62415, 19387, "medium");
   addEstimate("sum", 148200, 362450, "hard");
@@ -1269,13 +1364,14 @@ input[type="text"], input[type="password"], .draft {
   addEstimate("prod", 6742, 23, "medium");
   addEstimate("prod", 482, 21, "medium");
   addEstimate("prod", 864, 75, "hard");
+
   (() => {
-    const seen = /* @__PURE__ */ new Set();
+    const seen = new Set();
     let added = 0;
     for (let b = 18; b <= 96 && added < 6; b++) {
       for (let q = 12; q <= 160 && added < 6; q++) {
         const a = b * q;
-        if (a < 300 || a > 8e3) continue;
+        if (a < 300 || a > 8000) continue;
         const ra = roundTo(a, 10);
         const rb = roundTo(b, 10);
         if (rb < 10 || ra % rb !== 0) continue;
@@ -1283,13 +1379,14 @@ input[type="text"], input[type="password"], .draft {
         const key = `${ra}/${rb}`;
         if (seen.has(key)) continue;
         seen.add(key);
-        addEstimate("quot", a, b, a >= 4e3 ? "hard" : "medium");
+        addEstimate("quot", a, b, a >= 4000 ? "hard" : "medium");
         added++;
         break;
       }
     }
     if (added < 4) throw new Error("not enough quotient estimates");
   })();
+
   [
     [1250, 340, "easy"],
     [2408, 1571, "easy"],
@@ -1302,7 +1399,7 @@ input[type="text"], input[type="password"], .draft {
     [375864, 428157, "hard"],
     [506780, 293465, "hard"],
     [812346, 154789, "hard"],
-    [99e3, 88e3, "medium"]
+    [99000, 88000, "medium"],
   ].forEach(([a, b, difficulty], i) => {
     const sum = a + b;
     const explain = `${fmt(a)} + ${fmt(b)} = ${fmt(sum)}. Line the digits up and add from the ones place.`;
@@ -1316,24 +1413,26 @@ input[type="text"], input[type="password"], .draft {
       sample ? "Line up the digits and add from the ones. 48,029 + 233,930 = 281,959." : explain,
       i % 2 === 0 ? "mc" : "numeric",
       i % 2 === 0 ? intChoices(sum) : null,
-      "integer"
+      "integer",
     );
   });
+
   [
-    [5e3, 2750, "easy"],
+    [5000, 2750, "easy"],
     [8042, 3567, "easy"],
-    [9e4, 45821, "medium"],
+    [90000, 45821, "medium"],
     [233930, 48029, "medium"],
-    [5e5, 125640, "medium"],
+    [500000, 125640, "medium"],
     [760014, 259386, "medium"],
     [999999, 100001, "hard"],
     [820450, 367895, "hard"],
     [105280, 94765, "medium"],
-    [64e3, 18543, "easy"]
+    [64000, 18543, "easy"],
   ].forEach(([a, b, difficulty], i) => {
     const diff = a - b;
-    addCalc("subtraction", difficulty, { op: "sub", a, b }, `${fmt(a)} \u2212 ${fmt(b)} = ?`, diff, `${fmt(a)} \u2212 ${fmt(b)} = ${fmt(diff)}. Regroup when a digit is too small.`, i % 2 === 0 ? "numeric" : "mc", i % 2 === 0 ? null : intChoices(diff), "integer");
+    addCalc("subtraction", difficulty, { op: "sub", a, b }, `${fmt(a)} − ${fmt(b)} = ?`, diff, `${fmt(a)} − ${fmt(b)} = ${fmt(diff)}. Regroup when a digit is too small.`, i % 2 === 0 ? "numeric" : "mc", i % 2 === 0 ? null : intChoices(diff), "integer");
   });
+
   [
     [304, 2, "easy"],
     [512, 4, "easy"],
@@ -1346,14 +1445,17 @@ input[type="text"], input[type="password"], .draft {
     [3642, 8, "medium"],
     [2508, 32, "hard"],
     [1975, 46, "hard"],
-    [864, 75, "hard"]
+    [864, 75, "hard"],
   ].forEach(([a, b, difficulty], i) => {
     const prod = a * b;
     const sample = a === 6742 && b === 23;
-    const explain = sample ? "Multiply 6,742 \xD7 20 = 134,840 and 6,742 \xD7 3 = 20,226. Add them: 134,840 + 20,226 = 155,066." : `${fmt(a)} \xD7 ${fmt(b)} = ${fmt(prod)}.`;
+    const explain = sample
+      ? "Multiply 6,742 × 20 = 134,840 and 6,742 × 3 = 20,226. Add them: 134,840 + 20,226 = 155,066."
+      : `${fmt(a)} × ${fmt(b)} = ${fmt(prod)}.`;
     const choices = sample ? ["155066", "154966", "156066", "145066"] : intChoices(prod);
-    addCalc("multiplication", difficulty, { op: "mul", a, b }, `${fmt(a)} \xD7 ${fmt(b)} = ?`, prod, explain, sample || i % 2 === 1 ? "mc" : "numeric", sample || i % 2 === 1 ? choices : null, "integer");
+    addCalc("multiplication", difficulty, { op: "mul", a, b }, `${fmt(a)} × ${fmt(b)} = ?`, prod, explain, sample || i % 2 === 1 ? "mc" : "numeric", sample || i % 2 === 1 ? choices : null, "integer");
   });
+
   [
     [42, 171, "medium"],
     [4, 241, "easy"],
@@ -1366,27 +1468,29 @@ input[type="text"], input[type="password"], .draft {
     [25, 184, "medium"],
     [36, 125, "hard"],
     [18, 407, "hard"],
-    [7, 986, "medium"]
+    [7, 986, "medium"],
   ].forEach(([b, q, difficulty], i) => {
     const a = b * q;
-    const explain = b === 42 && q === 171 ? "42 \xD7 171 = 7,182, so 7,182 \xF7 42 = 171." : `${fmt(a)} \xF7 ${fmt(b)} = ${fmt(q)} because ${fmt(b)} \xD7 ${fmt(q)} = ${fmt(a)}.`;
-    addCalc("division", difficulty, { op: "div", a, b }, `${fmt(a)} \xF7 ${fmt(b)} = ?`, q, explain, i % 2 === 0 ? "numeric" : "mc", i % 2 === 0 ? null : intChoices(q), "integer");
+    const explain = b === 42 && q === 171 ? "42 × 171 = 7,182, so 7,182 ÷ 42 = 171." : `${fmt(a)} ÷ ${fmt(b)} = ${fmt(q)} because ${fmt(b)} × ${fmt(q)} = ${fmt(a)}.`;
+    addCalc("division", difficulty, { op: "div", a, b }, `${fmt(a)} ÷ ${fmt(b)} = ?`, q, explain, i % 2 === 0 ? "numeric" : "mc", i % 2 === 0 ? null : intChoices(q), "integer");
   });
+
   [
     [100, 6],
     [250, 9],
-    [1e3, 6],
+    [1000, 6],
     [58, 5],
     [200, 12],
-    [75, 8]
+    [75, 8],
   ].forEach(([a, b]) => {
     const q = Math.floor(a / b);
     const r = a % b;
     const answer = `${q} r ${r}`;
     const alts = [`${q + 1} r ${r}`, `${q} r ${r + 1}`, `${q - 1} r ${r}`, answer].filter((v, i, arr) => arr.indexOf(v) === i).slice(0, 4);
     if (!alts.includes(answer)) alts[0] = answer;
-    addCalc("division", "medium", { op: "divrem", a, b }, `${fmt(a)} \xF7 ${fmt(b)} = ? Choose the quotient and remainder.`, answer, `${fmt(b)} \xD7 ${q} = ${fmt(b * q)}, and ${fmt(a)} \u2212 ${fmt(b * q)} = ${r}. So the answer is ${answer}.`, "mc", alts, "text");
+    addCalc("division", "medium", { op: "divrem", a, b }, `${fmt(a)} ÷ ${fmt(b)} = ? Choose the quotient and remainder.`, answer, `${fmt(b)} × ${q} = ${fmt(b * q)}, and ${fmt(a)} − ${fmt(b * q)} = ${r}. So the answer is ${answer}.`, "mc", alts, "text");
   });
+
   var MDAS = [
     { idHint: "m1", tokens: [18, "+", 6, "*", 3, "-", 4], difficulty: "medium", expect: 32 },
     { idHint: "m2", tokens: [7, "*", 8, "-", 5, "*", 4], difficulty: "medium", expect: 36 },
@@ -1399,175 +1503,184 @@ input[type="text"], input[type="password"], .draft {
     { idHint: "m9", tokens: [20, "-", 8, "/", 2, "+", 6, "*", 3], difficulty: "hard", expect: 34 },
     { idHint: "m10", tokens: [5, "*", 5, "+", 12, "/", 4, "-", 3], difficulty: "medium", expect: 25 },
     { idHint: "m11", tokens: [4, "+", 4, "*", 4, "-", 4], difficulty: "easy", expect: 16 },
-    { idHint: "m12", tokens: [[9, "-", 3], "*", [2, "+", 5]], difficulty: "medium", expect: 42 }
+    { idHint: "m12", tokens: [[9, "-", 3], "*", [2, "+", 5]], difficulty: "medium", expect: 42 },
   ];
+
   MDAS.forEach((row, i) => {
     const value = evalExpr(row.tokens);
     if (value !== row.expect) throw new Error(`mdas ${row.idHint} ${value}`);
     const shown = formatExpr(row.tokens);
-    addCalc("mdas", row.difficulty, { op: "expr", tokens: row.tokens }, `Use MDAS. ${shown} = ?`, value, `Do \xD7 and \xF7 from left to right before + and \u2212. ${shown} = ${fmt(value)}.`, i % 2 === 0 ? "numeric" : "mc", i % 2 === 0 ? null : intChoices(value), "integer");
+    addCalc("mdas", row.difficulty, { op: "expr", tokens: row.tokens }, `Use MDAS. ${shown} = ?`, value, `Do × and ÷ from left to right before + and −. ${shown} = ${fmt(value)}.`, i % 2 === 0 ? "numeric" : "mc", i % 2 === 0 ? null : intChoices(value), "integer");
   });
+
   var STORIES = [
     {
       prompt: "There are 8 boxes with 6 mangoes each. Liza gives away 10 mangoes. Which number sentence shows how many are left?",
       tokens: [8, "*", 6, "-", 10],
       alts: [[8, "+", 6, "-", 10], [8, "*", 6, "+", 10], [8, "*", 10, "-", 6]],
-      explain: "8 boxes \xD7 6 mangoes is 48, then give away 10. The sentence is 8 \xD7 6 \u2212 10."
+      explain: "8 boxes × 6 mangoes is 48, then give away 10. The sentence is 8 × 6 − 10.",
     },
     {
-      prompt: "Carlo buys 12 notebooks at \u20B145 each and pays with \u20B1600. Which number sentence shows his change?",
+      prompt: "Carlo buys 12 notebooks at ₱45 each and pays with ₱600. Which number sentence shows his change?",
       tokens: [600, "-", 12, "*", 45],
       alts: [[600, "-", 12, "-", 45], [12, "*", 45, "+", 600], [600, "+", 12, "*", 45]],
-      explain: "The notebooks cost 12 \xD7 45. Change is 600 \u2212 12 \xD7 45."
+      explain: "The notebooks cost 12 × 45. Change is 600 − 12 × 45.",
     },
     {
-      prompt: "A jeepney ride costs \u20B115. Paolo rides 24 times. Which number sentence shows the total fare?",
+      prompt: "A jeepney ride costs ₱15. Paolo rides 24 times. Which number sentence shows the total fare?",
       tokens: [15, "*", 24],
       alts: [[15, "+", 24], [24, "-", 15], [15, "*", 20]],
-      explain: "Same fare many times is multiplication: 15 \xD7 24."
+      explain: "Same fare many times is multiplication: 15 × 24.",
     },
     {
-      prompt: "The fair earns \u20B13,500 on Friday and \u20B12,750 on Saturday, then spends \u20B11,200. Which sentence shows the money left?",
+      prompt: "The fair earns ₱3,500 on Friday and ₱2,750 on Saturday, then spends ₱1,200. Which sentence shows the money left?",
       tokens: [3500, "+", 2750, "-", 1200],
       alts: [[3500, "+", 2750, "+", 1200], [3500, "+", 1200, "-", 2750], [3500, "*", 2]],
-      explain: "Add the two days, then subtract the spending: 3,500 + 2,750 \u2212 1,200."
+      explain: "Add the two days, then subtract the spending: 3,500 + 2,750 − 1,200.",
     },
     {
       prompt: "Bea reads 18 pages a day for 15 days, then reads 20 more pages. Which sentence matches?",
       tokens: [18, "*", 15, "+", 20],
       alts: [[18, "+", 15, "+", 20], [18, "*", 15, "-", 20], [18, "*", 20, "+", 15]],
-      explain: "18 \xD7 15 pages, plus 20 more."
+      explain: "18 × 15 pages, plus 20 more.",
     },
     {
       prompt: "The class needs 240 sticks and has 9 packs of 24. Which sentence shows how many more sticks they need?",
       tokens: [240, "-", 9, "*", 24],
       alts: [[240, "-", 9, "-", 24], [9, "*", 24], [240, "+", 9, "*", 24]],
-      explain: "They already have 9 \xD7 24. Still needed is 240 \u2212 9 \xD7 24."
+      explain: "They already have 9 × 24. Still needed is 240 − 9 × 24.",
     },
     {
-      prompt: "Sofia sells 36 cups at \u20B125 each and spends \u20B1180. Which sentence shows the profit?",
+      prompt: "Sofia sells 36 cups at ₱25 each and spends ₱180. Which sentence shows the profit?",
       tokens: [36, "*", 25, "-", 180],
       alts: [[36, "*", 25, "+", 180], [36, "*", 180], [25, "*", 180]],
-      explain: "Money in is 36 \xD7 25. Profit is that amount minus 180."
+      explain: "Money in is 36 × 25. Profit is that amount minus 180.",
     },
     {
-      prompt: "Diego shares \u20B15,000 equally among 8 cousins. Which sentence shows one cousin's share?",
-      tokens: [5e3, "/", 8],
-      alts: [[5e3, "-", 8], [5e3, "/", 5], [8, "*", 500]],
-      explain: "Sharing equally is division: 5,000 \xF7 8."
-    }
+      prompt: "Diego shares ₱5,000 equally among 8 cousins. Which sentence shows one cousin's share?",
+      tokens: [5000, "/", 8],
+      alts: [[5000, "-", 8], [5000, "/", 5], [8, "*", 500]],
+      explain: "Sharing equally is division: 5,000 ÷ 8.",
+    },
   ];
+
   STORIES.forEach((story) => {
     const choices = [story.tokens, ...story.alts].map((tokens) => formatExpr(tokens));
     addCalc("sentences", "medium", { op: "sentence", tokens: story.tokens, alts: story.alts }, story.prompt, formatExpr(story.tokens), story.explain, "mc", choices, "text");
   });
+
   [
     {
       skill: "word-problems",
       difficulty: "medium",
       tokens: [2450, "-", 875, "-", 260],
-      prompt: "Mia has \u20B12,450. She buys a bag for \u20B1875 and a book for \u20B1260. How much money is left?",
-      explain: "\u20B12,450 \u2212 \u20B1875 = \u20B11,575, then \u20B11,575 \u2212 \u20B1260 = \u20B11,315."
+      prompt: "Mia has ₱2,450. She buys a bag for ₱875 and a book for ₱260. How much money is left?",
+      explain: "₱2,450 − ₱875 = ₱1,575, then ₱1,575 − ₱260 = ₱1,315.",
     },
     {
       skill: "word-problems",
       difficulty: "easy",
       tokens: [15, "*", 24],
-      prompt: "A jeepney ride costs \u20B115. Paolo takes 24 rides this month. How much does he pay in pesos?",
-      explain: "24 rides \xD7 \u20B115 = \u20B1360."
+      prompt: "A jeepney ride costs ₱15. Paolo takes 24 rides this month. How much does he pay in pesos?",
+      explain: "24 rides × ₱15 = ₱360.",
     },
     {
       skill: "word-problems",
       difficulty: "medium",
       tokens: [8, "*", 6, "-", 10],
       prompt: "Liza packs 8 boxes of 6 mangoes, then gives away 10 mangoes. How many mangoes are left?",
-      explain: "8 \xD7 6 = 48, and 48 \u2212 10 = 38 mangoes."
+      explain: "8 × 6 = 48, and 48 − 10 = 38 mangoes.",
     },
     {
       skill: "word-problems",
       difficulty: "hard",
       tokens: [3500, "+", 2750, "-", 1200],
-      prompt: "A school fair collects \u20B13,500 on Friday and \u20B12,750 on Saturday. Prizes cost \u20B11,200. How much money is left?",
-      explain: "\u20B13,500 + \u20B12,750 = \u20B16,250, then \u20B16,250 \u2212 \u20B11,200 = \u20B15,050."
+      prompt: "A school fair collects ₱3,500 on Friday and ₱2,750 on Saturday. Prizes cost ₱1,200. How much money is left?",
+      explain: "₱3,500 + ₱2,750 = ₱6,250, then ₱6,250 − ₱1,200 = ₱5,050.",
     },
     {
       skill: "word-problems",
       difficulty: "medium",
       tokens: [600, "-", 12, "*", 45],
-      prompt: "Carlo buys 12 notebooks at \u20B145 each. He pays with \u20B1600. How much change does he get?",
-      explain: "12 \xD7 \u20B145 = \u20B1540. Change is \u20B1600 \u2212 \u20B1540 = \u20B160."
+      prompt: "Carlo buys 12 notebooks at ₱45 each. He pays with ₱600. How much change does he get?",
+      explain: "12 × ₱45 = ₱540. Change is ₱600 − ₱540 = ₱60.",
     },
     {
       skill: "word-problems",
       difficulty: "medium",
       tokens: [18, "*", 15, "+", 20],
       prompt: "Bea reads 18 pages a day for 15 days, then 20 more pages. How many pages does she read?",
-      explain: "18 \xD7 15 = 270, and 270 + 20 = 290 pages."
+      explain: "18 × 15 = 270, and 270 + 20 = 290 pages.",
     },
     {
       skill: "word-problems",
       difficulty: "hard",
       tokens: [240, "-", 9, "*", 24],
       prompt: "A class needs 240 sticks. They have 9 packs of 24 sticks. How many more sticks do they need?",
-      explain: "9 \xD7 24 = 216. They still need 240 \u2212 216 = 24 sticks."
+      explain: "9 × 24 = 216. They still need 240 − 216 = 24 sticks.",
     },
     {
       skill: "word-problems",
       difficulty: "hard",
       tokens: [36, "*", 25, "-", 180],
-      prompt: "Sofia sells 36 cups of juice at \u20B125 each. Ingredients cost \u20B1180. What is her profit in pesos?",
-      explain: "36 \xD7 \u20B125 = \u20B1900. Profit is \u20B1900 \u2212 \u20B1180 = \u20B1720."
+      prompt: "Sofia sells 36 cups of juice at ₱25 each. Ingredients cost ₱180. What is her profit in pesos?",
+      explain: "36 × ₱25 = ₱900. Profit is ₱900 − ₱180 = ₱720.",
     },
     {
       skill: "word-problems",
       difficulty: "medium",
-      tokens: [5e3, "/", 8],
-      prompt: "Diego shares \u20B15,000 equally among 8 cousins. How many pesos does each cousin get?",
-      explain: "\u20B15,000 \xF7 8 = \u20B1625."
-    }
+      tokens: [5000, "/", 8],
+      prompt: "Diego shares ₱5,000 equally among 8 cousins. How many pesos does each cousin get?",
+      explain: "₱5,000 ÷ 8 = ₱625.",
+    },
   ].forEach((row, i) => {
     const value = evalExpr(row.tokens);
     addCalc(row.skill, row.difficulty, { op: "expr", tokens: row.tokens }, row.prompt, value, row.explain, i % 2 === 0 ? "numeric" : "mc", i % 2 === 0 ? null : intChoices(value), "integer");
   });
+
   var CONVERTS = [
-    ["3 m = how many centimeters?", 3, "mul", 100, "1 m = 100 cm, so 3 \xD7 100 = 300 cm.", "easy"],
-    ["8 meters = how many centimeters?", 8, "mul", 100, "8 \xD7 100 = 800 cm.", "easy"],
-    ["2 kilometers = how many meters?", 2, "mul", 1e3, "1 km = 1,000 m, so 2 \xD7 1,000 = 2,000 m.", "easy"],
-    ["5 km = how many meters?", 5, "mul", 1e3, "5 \xD7 1,000 = 5,000 m.", "medium"],
-    ["400 centimeters = how many meters?", 400, "div", 100, "100 cm = 1 m, so 400 \xF7 100 = 4 m.", "medium"],
-    ["3,000 meters = how many kilometers?", 3e3, "div", 1e3, "1,000 m = 1 km, so 3,000 \xF7 1,000 = 3 km.", "medium"],
-    ["2 kilograms = how many grams?", 2, "mul", 1e3, "1 kg = 1,000 g, so 2 \xD7 1,000 = 2,000 g.", "easy"],
-    ["4 kg = how many grams?", 4, "mul", 1e3, "4 \xD7 1,000 = 4,000 g.", "easy"],
-    ["3 grams = how many milligrams?", 3, "mul", 1e3, "1 g = 1,000 mg, so 3 \xD7 1,000 = 3,000 mg.", "medium"],
-    ["5,000 grams = how many kilograms?", 5e3, "div", 1e3, "1,000 g = 1 kg, so 5,000 \xF7 1,000 = 5 kg.", "medium"],
-    ["8,000 milligrams = how many grams?", 8e3, "div", 1e3, "1,000 mg = 1 g, so 8,000 \xF7 1,000 = 8 g.", "medium"],
-    ["2 liters = how many milliliters?", 2, "mul", 1e3, "1 L = 1,000 mL, so 2 \xD7 1,000 = 2,000 mL.", "easy"],
-    ["7 L = how many milliliters?", 7, "mul", 1e3, "7 \xD7 1,000 = 7,000 mL.", "medium"],
-    ["4,000 milliliters = how many liters?", 4e3, "div", 1e3, "1,000 mL = 1 L, so 4,000 \xF7 1,000 = 4 L.", "medium"]
+    ["3 m = how many centimeters?", 3, "mul", 100, "1 m = 100 cm, so 3 × 100 = 300 cm.", "easy"],
+    ["8 meters = how many centimeters?", 8, "mul", 100, "8 × 100 = 800 cm.", "easy"],
+    ["2 kilometers = how many meters?", 2, "mul", 1000, "1 km = 1,000 m, so 2 × 1,000 = 2,000 m.", "easy"],
+    ["5 km = how many meters?", 5, "mul", 1000, "5 × 1,000 = 5,000 m.", "medium"],
+    ["400 centimeters = how many meters?", 400, "div", 100, "100 cm = 1 m, so 400 ÷ 100 = 4 m.", "medium"],
+    ["3,000 meters = how many kilometers?", 3000, "div", 1000, "1,000 m = 1 km, so 3,000 ÷ 1,000 = 3 km.", "medium"],
+    ["2 kilograms = how many grams?", 2, "mul", 1000, "1 kg = 1,000 g, so 2 × 1,000 = 2,000 g.", "easy"],
+    ["4 kg = how many grams?", 4, "mul", 1000, "4 × 1,000 = 4,000 g.", "easy"],
+    ["3 grams = how many milligrams?", 3, "mul", 1000, "1 g = 1,000 mg, so 3 × 1,000 = 3,000 mg.", "medium"],
+    ["5,000 grams = how many kilograms?", 5000, "div", 1000, "1,000 g = 1 kg, so 5,000 ÷ 1,000 = 5 kg.", "medium"],
+    ["8,000 milligrams = how many grams?", 8000, "div", 1000, "1,000 mg = 1 g, so 8,000 ÷ 1,000 = 8 g.", "medium"],
+    ["2 liters = how many milliliters?", 2, "mul", 1000, "1 L = 1,000 mL, so 2 × 1,000 = 2,000 mL.", "easy"],
+    ["7 L = how many milliliters?", 7, "mul", 1000, "7 × 1,000 = 7,000 mL.", "medium"],
+    ["4,000 milliliters = how many liters?", 4000, "div", 1000, "1,000 mL = 1 L, so 4,000 ÷ 1,000 = 4 L.", "medium"],
   ];
+
   CONVERTS.forEach(([prompt, value, dir, factor, explain, difficulty], i) => {
     const answer = dir === "mul" ? value * factor : value / factor;
     addCalc("convert", difficulty, { op: "convert", value, dir, factor }, prompt, answer, explain, i % 2 === 0 ? "mc" : "numeric", i % 2 === 0 ? intChoices(answer) : null, "integer");
   });
+
   var TIMES = [
-    ["2 minutes = how many seconds?", 2, "mul", 60, "1 minute = 60 seconds, so 2 \xD7 60 = 120 seconds.", "easy"],
-    ["3 minutes = how many seconds?", 3, "mul", 60, "3 \xD7 60 = 180 seconds.", "easy"],
-    ["2 hours = how many minutes?", 2, "mul", 60, "1 hour = 60 minutes, so 2 \xD7 60 = 120 minutes.", "easy"],
-    ["4 days = how many hours?", 4, "mul", 24, "1 day = 24 hours, so 4 \xD7 24 = 96 hours.", "medium"],
-    ["2 weeks = how many days?", 2, "mul", 7, "1 week = 7 days, so 2 \xD7 7 = 14 days.", "easy"],
-    ["3 months = how many weeks? Use 4 weeks = 1 month.", 3, "mul", 4, "Use 4 weeks = 1 month. 3 \xD7 4 = 12 weeks.", "medium"],
-    ["2 years = how many months?", 2, "mul", 12, "1 year = 12 months, so 2 \xD7 12 = 24 months.", "easy"],
-    ["120 seconds = how many minutes?", 120, "div", 60, "60 seconds = 1 minute, so 120 \xF7 60 = 2 minutes.", "medium"],
-    ["180 minutes = how many hours?", 180, "div", 60, "60 minutes = 1 hour, so 180 \xF7 60 = 3 hours.", "medium"],
-    ["48 hours = how many days?", 48, "div", 24, "24 hours = 1 day, so 48 \xF7 24 = 2 days.", "medium"],
-    ["21 days = how many weeks?", 21, "div", 7, "7 days = 1 week, so 21 \xF7 7 = 3 weeks.", "easy"],
-    ["8 weeks = how many months? Use 4 weeks = 1 month.", 8, "div", 4, "Use 4 weeks = 1 month. 8 \xF7 4 = 2 months.", "medium"],
-    ["36 months = how many years?", 36, "div", 12, "12 months = 1 year, so 36 \xF7 12 = 3 years.", "medium"]
+    ["2 minutes = how many seconds?", 2, "mul", 60, "1 minute = 60 seconds, so 2 × 60 = 120 seconds.", "easy"],
+    ["3 minutes = how many seconds?", 3, "mul", 60, "3 × 60 = 180 seconds.", "easy"],
+    ["2 hours = how many minutes?", 2, "mul", 60, "1 hour = 60 minutes, so 2 × 60 = 120 minutes.", "easy"],
+    ["4 days = how many hours?", 4, "mul", 24, "1 day = 24 hours, so 4 × 24 = 96 hours.", "medium"],
+    ["2 weeks = how many days?", 2, "mul", 7, "1 week = 7 days, so 2 × 7 = 14 days.", "easy"],
+    ["3 months = how many weeks? Use 4 weeks = 1 month.", 3, "mul", 4, "Use 4 weeks = 1 month. 3 × 4 = 12 weeks.", "medium"],
+    ["2 years = how many months?", 2, "mul", 12, "1 year = 12 months, so 2 × 12 = 24 months.", "easy"],
+    ["120 seconds = how many minutes?", 120, "div", 60, "60 seconds = 1 minute, so 120 ÷ 60 = 2 minutes.", "medium"],
+    ["180 minutes = how many hours?", 180, "div", 60, "60 minutes = 1 hour, so 180 ÷ 60 = 3 hours.", "medium"],
+    ["48 hours = how many days?", 48, "div", 24, "24 hours = 1 day, so 48 ÷ 24 = 2 days.", "medium"],
+    ["21 days = how many weeks?", 21, "div", 7, "7 days = 1 week, so 21 ÷ 7 = 3 weeks.", "easy"],
+    ["8 weeks = how many months? Use 4 weeks = 1 month.", 8, "div", 4, "Use 4 weeks = 1 month. 8 ÷ 4 = 2 months.", "medium"],
+    ["36 months = how many years?", 36, "div", 12, "12 months = 1 year, so 36 ÷ 12 = 3 years.", "medium"],
   ];
+
   TIMES.forEach(([prompt, value, dir, factor, explain, difficulty]) => {
     const answer = dir === "mul" ? value * factor : value / factor;
     addCalc("time", difficulty, { op: "convert", value, dir, factor }, prompt, answer, explain, difficulty === "hard" ? "numeric" : "mc", difficulty === "hard" ? null : intChoices(answer), "integer");
   });
+
   [
     [8, 15, 9, 0, "A class starts at 8:15 a.m. and ends at 9:00 a.m. How many minutes long is it?"],
     [10, 40, 12, 15, "A program runs from 10:40 a.m. to 12:15 p.m. How many minutes is that?"],
@@ -1578,16 +1691,18 @@ input[type="text"], input[type="password"], .draft {
     [8, 0, 10, 20, "The market is open from 8:00 a.m. to 10:20 a.m. How many minutes is that?"],
     [11, 10, 13, 0, "A movie starts at 11:10 a.m. and ends at 1:00 p.m. How many minutes long is it?"],
     [15, 40, 16, 25, "A game starts at 3:40 p.m. and ends at 4:25 p.m. How many minutes is the game?"],
-    [6, 50, 8, 5, "Isla walks from 6:50 a.m. to 8:05 a.m. How many minutes does she walk?"]
+    [6, 50, 8, 5, "Isla walks from 6:50 a.m. to 8:05 a.m. How many minutes does she walk?"],
   ].forEach(([sh, sm, eh, em, prompt], i) => {
     const answer = eh * 60 + em - (sh * 60 + sm);
     addCalc("time", answer >= 90 ? "hard" : "medium", { op: "elapsed", sh, sm, eh, em }, prompt, answer, `From ${fmtTime(sh, sm)} to ${fmtTime(eh, em)} is ${answer} minutes.`, i % 2 === 0 ? "numeric" : "mc", i % 2 === 0 ? null : intChoices(answer), "integer");
   });
+
   function kindOf(n, d, mixed) {
     if (mixed) return "mixed";
     if (n < d) return "proper";
     return "improper";
   }
+
   [
     { n: 7, d: 4 },
     { n: 3, d: 5 },
@@ -1600,14 +1715,18 @@ input[type="text"], input[type="password"], .draft {
     { n: 4, d: 5 },
     { n: 11, d: 4 },
     { n: 1, d: 8 },
-    { mixed: true, w: 3, n: 2, d: 7 }
+    { mixed: true, w: 3, n: 2, d: 7 },
   ].forEach((row) => {
     const mixed = Boolean(row.mixed);
     const d = row.d;
     const num = mixed ? row.n : row.n;
     const shown = mixed ? `${row.w} ${row.n}/${d}` : `${row.n}/${d}`;
     const answer = kindOf(mixed ? row.w * d + row.n : row.n, d, mixed);
-    const explain = mixed ? `${shown} has a whole number and a fraction, so it is a mixed number.` : answer === "proper" ? `${shown} is proper because the numerator is less than the denominator.` : `${shown} is improper because the numerator is not less than the denominator.`;
+    const explain = mixed
+      ? `${shown} has a whole number and a fraction, so it is a mixed number.`
+      : answer === "proper"
+        ? `${shown} is proper because the numerator is less than the denominator.`
+        : `${shown} is improper because the numerator is not less than the denominator.`;
     addCalc(
       "frac-types",
       "easy",
@@ -1617,31 +1736,34 @@ input[type="text"], input[type="password"], .draft {
       explain,
       "mc",
       ["proper", "improper", "mixed"],
-      "text"
+      "text",
     );
   });
+
   [
     [7, 4],
     [11, 5],
     [8, 3],
     [9, 4],
     [13, 2],
-    [10, 10]
+    [10, 10],
   ].forEach(([n, d], i) => {
     const answer = fracStr(n, d);
-    addCalc("mixed", "medium", { op: "to-mixed", n, d }, `Rewrite the improper fraction ${n}/${d} as a mixed number or a whole number.`, answer, `${n} \xF7 ${d} gives ${answer}.`, i % 2 ? "mc" : "numeric", i % 2 ? [answer, fracStr(n + 1, d), fracStr(n, d + 1), `${n}/${d}`].filter((v, idx, arr) => arr.indexOf(v) === idx).slice(0, 4) : null, "fraction");
+    addCalc("mixed", "medium", { op: "to-mixed", n, d }, `Rewrite the improper fraction ${n}/${d} as a mixed number or a whole number.`, answer, `${n} ÷ ${d} gives ${answer}.`, i % 2 ? "mc" : "numeric", i % 2 ? [answer, fracStr(n + 1, d), fracStr(n, d + 1), `${n}/${d}`].filter((v, idx, arr) => arr.indexOf(v) === idx).slice(0, 4) : null, "fraction");
   });
+
   [
     [2, 1, 5],
     [3, 1, 4],
     [1, 2, 3],
     [4, 1, 2],
     [5, 3, 5],
-    [6, 1, 4]
+    [6, 1, 4],
   ].forEach(([w, n, d], i) => {
     const answer = improperStr(w * d + n, d);
-    addCalc("mixed", "medium", { op: "to-improper", w, n, d }, `Rewrite the mixed number ${w} ${n}/${d} as an improper fraction.`, answer, `${w} \xD7 ${d} + ${n} = ${w * d + n}, so the improper fraction is ${answer}.`, i % 2 === 0 ? "numeric" : "mc", i % 2 === 0 ? null : [answer, `${w * d + n}/${d + 1}`, `${w + n}/${d}`, `${w * n}/${d}`], "fraction");
+    addCalc("mixed", "medium", { op: "to-improper", w, n, d }, `Rewrite the mixed number ${w} ${n}/${d} as an improper fraction.`, answer, `${w} × ${d} + ${n} = ${w * d + n}, so the improper fraction is ${answer}.`, i % 2 === 0 ? "numeric" : "mc", i % 2 === 0 ? null : [answer, `${w * d + n}/${d + 1}`, `${w + n}/${d}`, `${w * n}/${d}`], "fraction");
   });
+
   [
     { den: 4, max: 1, target: [1, 4], points: [["A", [1, 4]], ["B", [2, 4]], ["C", [3, 4]], ["D", [4, 4]]] },
     { den: 4, max: 1, target: [3, 4], points: [["A", [1, 4]], ["B", [1, 2]], ["C", [3, 4]], ["D", [1, 1]]] },
@@ -1650,17 +1772,19 @@ input[type="text"], input[type="password"], .draft {
     { den: 5, max: 1, target: [1, 5], points: [["A", [1, 5]], ["B", [2, 5]], ["C", [3, 5]], ["D", [5, 5]]] },
     { den: 2, max: 1, target: [1, 2], points: [["A", [0, 2]], ["B", [1, 2]], ["C", [2, 2]], ["D", [1, 4]]] },
     { den: 10, max: 1, target: [5, 10], points: [["A", [1, 10]], ["B", [5, 10]], ["C", [7, 10]], ["D", [9, 10]]] },
-    { den: 4, max: 2, target: [5, 4], points: [["A", [3, 4]], ["B", [4, 4]], ["C", [5, 4]], ["D", [7, 4]]] }
+    { den: 4, max: 2, target: [5, 4], points: [["A", [3, 4]], ["B", [4, 4]], ["C", [5, 4]], ["D", [7, 4]]] },
   ].forEach((row) => {
     const hit = row.points.find(([, fr]) => fr[0] * row.target[1] === row.target[0] * fr[1]);
     const label = fracStr(row.target[0], row.target[1]);
     addCalc("numline", "medium", { op: "numline", den: row.den, max: row.max, target: row.target, points: row.points }, `Which letter marks ${row.target[0]}/${row.target[1]} on the number line?`, hit[0], `${row.target[0]}/${row.target[1]} is the same as ${label}. That point is letter ${hit[0]}.`, "mc", row.points.map(([letter]) => letter), "text");
   });
+
   function fracQuestion(skill, difficulty, spec, prompt, answer, explain, numeric) {
     const wrongs = ["1/2", "3/4", "2/3", "5/6", "1/3", "3/5", "4/5", "1", "2", "1 1/2", "2 1/2", "3/8"].filter((w) => w !== answer);
     const choices = [answer, ...wrongs].slice(0, 4);
     addCalc(skill, difficulty, spec, prompt, answer, explain, numeric ? "numeric" : "mc", numeric ? null : choices, "fraction");
   }
+
   [
     [[1, 5], [2, 5]],
     [[2, 7], [3, 7]],
@@ -1669,64 +1793,70 @@ input[type="text"], input[type="password"], .draft {
     [[3, 10], [1, 10]],
     [[2, 4], [1, 4]],
     [[4, 9], [2, 9]],
-    [[1, 2], [1, 2]]
+    [[1, 2], [1, 2]],
   ].forEach(([a, b], i) => {
     const answer = fracStr(a[0] + b[0], a[1]);
     fracQuestion("similar", i > 5 ? "medium" : "easy", { op: "add-frac", a, b }, `Add. Give the answer in simplest form. ${a[0]}/${a[1]} + ${b[0]}/${b[1]} = ?`, answer, `The denominators match, so add the numerators: ${a[0] + b[0]}/${a[1]} = ${answer}.`, i % 2 === 0);
   });
+
   [
     [[5, 6], [1, 6]],
     [[7, 8], [3, 8]],
     [[4, 5], [1, 5]],
     [[9, 10], [3, 10]],
     [[6, 7], [2, 7]],
-    [[8, 9], [5, 9]]
+    [[8, 9], [5, 9]],
   ].forEach(([a, b], i) => {
     const answer = fracStr(a[0] - b[0], a[1]);
-    fracQuestion("similar", "easy", { op: "sub-frac", a, b }, `Subtract. Give the answer in simplest form. ${a[0]}/${a[1]} \u2212 ${b[0]}/${b[1]} = ?`, answer, `Subtract the numerators: ${a[0] - b[0]}/${a[1]} = ${answer}.`, i % 2 === 1);
+    fracQuestion("similar", "easy", { op: "sub-frac", a, b }, `Subtract. Give the answer in simplest form. ${a[0]}/${a[1]} − ${b[0]}/${b[1]} = ?`, answer, `Subtract the numerators: ${a[0] - b[0]}/${a[1]} = ${answer}.`, i % 2 === 1);
   });
+
   [
     [[1, 1, 4], [2, 2, 4]],
     [[1, 3, 4], [2, 2, 4]],
     [[2, 1, 3], [1, 1, 3]],
     [[3, 1, 5], [2, 2, 5]],
     [[1, 1, 2], [2, 1, 2]],
-    [[5, 2, 8], [1, 2, 8]]
+    [[5, 2, 8], [1, 2, 8]],
   ].forEach(([a, b], i) => {
     const av = a[0] * a[2] + a[1];
     const bv = b[0] * b[2] + b[1];
     const answer = fracStr(av + bv, a[2]);
     fracQuestion("similar", "hard", { op: "add-mixed", a, b }, `Add. Give the answer in simplest form. ${a[0]} ${a[1]}/${a[2]} + ${b[0]} ${b[1]}/${b[2]} = ?`, answer, `Change to improper fractions, add, then simplify. The sum is ${answer}.`, i % 2 === 0);
   });
+
   [
     [[3, 3, 4], [1, 1, 4]],
     [[5, 1, 5], [2, 3, 5]],
     [[4, 1, 6], [1, 5, 6]],
-    [[6, 2, 3], [2, 1, 3]]
+    [[6, 2, 3], [2, 1, 3]],
   ].forEach(([a, b], i) => {
     const av = a[0] * a[2] + a[1];
     const bv = b[0] * b[2] + b[1];
     const answer = fracStr(av - bv, a[2]);
-    fracQuestion("similar", "hard", { op: "sub-mixed", a, b }, `Subtract. Give the answer in simplest form. ${a[0]} ${a[1]}/${a[2]} \u2212 ${b[0]} ${b[1]}/${b[2]} = ?`, answer, `Change both to improper fractions, subtract, then simplify. The difference is ${answer}.`, i % 2 === 1);
+    fracQuestion("similar", "hard", { op: "sub-mixed", a, b }, `Subtract. Give the answer in simplest form. ${a[0]} ${a[1]}/${a[2]} − ${b[0]} ${b[1]}/${b[2]} = ?`, answer, `Change both to improper fractions, subtract, then simplify. The difference is ${answer}.`, i % 2 === 1);
   });
+
   [
     [5, 2, 5],
     [3, 1, 4],
     [6, 5, 8],
-    [2, 3, 10]
+    [2, 3, 10],
   ].forEach(([w, n, d], i) => {
     const answer = fracStr(w * d - n, d);
-    fracQuestion("similar", "medium", { op: "sub-whole", w, n, d }, `Subtract. Give the answer in simplest form. ${w} \u2212 ${n}/${d} = ?`, answer, `${w} = ${w - 1} ${d}/${d}. Then ${w - 1} ${d}/${d} \u2212 ${n}/${d} = ${answer}.`, i % 2 === 0);
+    fracQuestion("similar", "medium", { op: "sub-whole", w, n, d }, `Subtract. Give the answer in simplest form. ${w} − ${n}/${d} = ?`, answer, `${w} = ${w - 1} ${d}/${d}. Then ${w - 1} ${d}/${d} − ${n}/${d} = ${answer}.`, i % 2 === 0);
   });
+
   [
     [2, 3, 8],
     [4, 2, 4],
     [5, 1, 2],
-    [3, 4, 10]
+    [3, 4, 10],
   ].forEach(([w, n, d], i) => {
     const answer = fracStr(w * d + n, d);
     fracQuestion("similar", "medium", { op: "add-whole", w, n, d }, `Add. Give the answer in simplest form. ${w} + ${n}/${d} = ?`, answer, `Keep the whole number and simplify the fraction. ${w} + ${n}/${d} = ${answer}.`, i % 2 === 1);
   });
+
   [
     [[1, 2], [1, 3]],
     [[1, 2], [3, 4]],
@@ -1739,33 +1869,35 @@ input[type="text"], input[type="password"], .draft {
     [[1, 4], [2, 8]],
     [[5, 8], [3, 5]],
     [[2, 3], [3, 4]],
-    [[7, 10], [3, 4]]
+    [[7, 10], [3, 4]],
   ].forEach(([a, b], i) => {
     const left = a[0] * b[1];
     const right = b[0] * a[1];
     const answer = left === right ? "=" : left > right ? ">" : "<";
     const word = answer === "=" ? "equal to" : answer === ">" ? "greater than" : "less than";
-    addCalc("dissimilar", "medium", { op: "cmp-frac", a, b }, `Compare. Choose <, >, or =.  ${a[0]}/${a[1]}  ?  ${b[0]}/${b[1]}`, answer, `${a[0]}/${a[1]} is ${word} ${b[0]}/${b[1]}. Cross-multiply: ${a[0]} \xD7 ${b[1]} = ${left} and ${b[0]} \xD7 ${a[1]} = ${right}.`, "mc", ["<", ">", "="], "text");
+    addCalc("dissimilar", "medium", { op: "cmp-frac", a, b }, `Compare. Choose <, >, or =.  ${a[0]}/${a[1]}  ?  ${b[0]}/${b[1]}`, answer, `${a[0]}/${a[1]} is ${word} ${b[0]}/${b[1]}. Cross-multiply: ${a[0]} × ${b[1]} = ${left} and ${b[0]} × ${a[1]} = ${right}.`, "mc", ["<", ">", "="], "text");
   });
+
   [
     { dir: "asc", fracs: [[1, 4], [1, 2], [3, 4]] },
     { dir: "asc", fracs: [[1, 5], [1, 2], [4, 5]] },
     { dir: "desc", fracs: [[2, 3], [1, 2], [3, 4]] },
     { dir: "asc", fracs: [[3, 10], [1, 2], [4, 5]] },
     { dir: "desc", fracs: [[1, 3], [5, 6], [1, 2]] },
-    { dir: "asc", fracs: [[2, 5], [3, 5], [1, 5]] }
+    { dir: "asc", fracs: [[2, 5], [3, 5], [1, 5]] },
   ].forEach((row) => {
     const sorted = [...row.fracs].sort((p, q) => p[0] * q[1] - q[0] * p[1]);
     if (row.dir === "desc") sorted.reverse();
     const answer = sorted.map((f) => `${f[0]}/${f[1]}`).join(", ");
     const shown = row.fracs.map((f) => `${f[0]}/${f[1]}`).join(", ");
-    const alts = /* @__PURE__ */ new Set([answer]);
+    const alts = new Set([answer]);
     alts.add([...row.fracs].map((f) => `${f[0]}/${f[1]}`).join(", "));
     alts.add([...sorted].reverse().map((f) => `${f[0]}/${f[1]}`).join(", "));
     const scrambled = [row.fracs[1], row.fracs[0], row.fracs[2]].map((f) => `${f[0]}/${f[1]}`).join(", ");
     alts.add(scrambled);
     addCalc("dissimilar", "hard", { op: "order-frac", fracs: row.fracs, dir: row.dir }, `Order these fractions from ${row.dir === "asc" ? "smallest to largest" : "largest to smallest"}: ${shown}`, answer, `The order is ${answer}. Compare by cross-multiplying or by making the same denominator.`, "mc", [...alts].slice(0, 4), "text");
   });
+
   [
     { target: [1, 2], choices: [[2, 4], [1, 3], [2, 5], [3, 4]] },
     { target: [1, 3], choices: [[2, 6], [2, 3], [3, 5], [1, 4]] },
@@ -1774,11 +1906,12 @@ input[type="text"], input[type="password"], .draft {
     { target: [1, 4], choices: [[2, 8], [1, 2], [2, 4], [3, 4]] },
     { target: [2, 3], choices: [[4, 6], [2, 6], [3, 6], [4, 5]] },
     { target: [3, 5], choices: [[6, 10], [3, 10], [5, 3], [2, 5]] },
-    { target: [4, 5], choices: [[8, 10], [4, 10], [2, 5], [5, 4]] }
+    { target: [4, 5], choices: [[8, 10], [4, 10], [2, 5], [5, 4]] },
   ].forEach((row) => {
     const good = row.choices.find((c) => c[0] * row.target[1] === row.target[0] * c[1]);
     addCalc("equivalent", "medium", { op: "equiv", target: row.target, choices: row.choices }, `Which fraction is equivalent to ${row.target[0]}/${row.target[1]}?`, `${good[0]}/${good[1]}`, `${good[0]}/${good[1]} = ${row.target[0]}/${row.target[1]} because you can multiply or divide the numerator and denominator by the same number.`, "mc", row.choices.map((c) => `${c[0]}/${c[1]}`), "fraction");
   });
+
   [
     [8, 12],
     [6, 8],
@@ -1794,16 +1927,18 @@ input[type="text"], input[type="password"], .draft {
     [10, 15],
     [14, 21],
     [16, 20],
-    [9, 15]
+    [9, 15],
   ].forEach(([n, d], i) => {
     const answer = fracStr(n, d);
     fracQuestion("equivalent", n >= 12 ? "medium" : "easy", { op: "simplify", n, d }, `Write ${n}/${d} in simplest form.`, answer, `Divide the numerator and the denominator by ${gcd(n, d)}. ${n}/${d} = ${answer}.`, i % 2 === 0);
   });
+
   function factorList(n) {
     const out = [];
     for (let i = 1; i <= n; i++) if (n % i === 0) out.push(i);
     return out;
   }
+
   [12, 18, 20, 24, 36, 15, 7, 100, 16, 30].forEach((n, i) => {
     const list = factorList(n);
     if (i % 2 === 0) {
@@ -1813,28 +1948,31 @@ input[type="text"], input[type="password"], .draft {
       const wrong1 = list.filter((_, idx) => idx !== 1).join(", ");
       const wrong2 = [...list, n + 1].join(", ");
       const wrong3 = list.slice(0, Math.max(2, list.length - 2)).join(", ");
-      const choices = [.../* @__PURE__ */ new Set([correct, wrong1, wrong2, wrong3])].slice(0, 4);
+      const choices = [...new Set([correct, wrong1, wrong2, wrong3])].slice(0, 4);
       addCalc("factors", "hard", { op: "factor-list", n }, `Which list shows ALL the factors of ${n}?`, correct, `The factors of ${n} are ${correct}.`, "mc", choices, "text");
     }
   });
+
   [
     [24, [2, 3, 8, 10]],
     [36, [1, 6, 8, 9]],
     [20, [2, 4, 5, 6]],
     [15, [1, 3, 5, 6]],
-    [100, [4, 10, 25, 30]]
+    [100, [4, 10, 25, 30]],
   ].forEach(([n, choices]) => {
     const bad = choices.find((c) => n % c !== 0);
     addCalc("factors", "medium", { op: "not-factor", n, choices }, `Which number is NOT a factor of ${n}?`, String(bad), `${bad} does not divide ${n} evenly. The others do.`, "mc", choices.map(String), "integer");
   });
+
   [
     [48, [16, 18, 20, 14]],
     [36, [9, 8, 14, 16]],
-    [100, [25, 30, 40, 35]]
+    [100, [25, 30, 40, 35]],
   ].forEach(([n, choices]) => {
     const good = choices.find((c) => n % c === 0);
     addCalc("factors", "easy", { op: "which-factor", n, choices }, `Which number is a factor of ${n}?`, String(good), `${good} divides ${n} with no remainder, so it is a factor.`, "mc", choices.map(String), "integer");
   });
+
   [
     [7, 4],
     [8, 6],
@@ -1843,39 +1981,62 @@ input[type="text"], input[type="password"], .draft {
     [9, 7],
     [15, 3],
     [7, 8],
-    [10, 10]
+    [10, 10],
   ].forEach(([n, k], i) => {
     const answer = n * k;
-    addCalc("multiples", "easy", { op: "nth-multiple", n, k }, `What is the ${k}${k === 1 ? "st" : k === 2 ? "nd" : k === 3 ? "rd" : "th"} multiple of ${n}?`, answer, `The ${k}th multiple of ${n} is ${n} \xD7 ${k} = ${answer}.`, i % 2 === 0 ? "numeric" : "mc", i % 2 === 0 ? null : intChoices(answer), "integer");
+    addCalc("multiples", "easy", { op: "nth-multiple", n, k }, `What is the ${k}${k === 1 ? "st" : k === 2 ? "nd" : k === 3 ? "rd" : "th"} multiple of ${n}?`, answer, `The ${k}th multiple of ${n} is ${n} × ${k} = ${answer}.`, i % 2 === 0 ? "numeric" : "mc", i % 2 === 0 ? null : intChoices(answer), "integer");
   });
+
   [
     [6, [24, 20, 15, 16]],
     [7, [35, 24, 16, 18]],
     [9, [45, 20, 16, 25]],
-    [4, [28, 18, 22, 26]]
+    [4, [28, 18, 22, 26]],
   ].forEach(([n, choices]) => {
     const good = choices.find((c) => c % n === 0);
-    addCalc("multiples", "easy", { op: "which-multiple", n, choices }, `Which number is a multiple of ${n}?`, String(good), `${good} \xF7 ${n} is a whole number, so ${good} is a multiple of ${n}.`, "mc", choices.map(String), "integer");
+    addCalc("multiples", "easy", { op: "which-multiple", n, choices }, `Which number is a multiple of ${n}?`, String(good), `${good} ÷ ${n} is a whole number, so ${good} is a multiple of ${n}.`, "mc", choices.map(String), "integer");
   });
+
   [
     [6, 36, true],
     [6, 40, false],
     [8, 72, true],
-    [8, 50, false]
+    [8, 50, false],
   ].forEach(([n, m, yes]) => {
-    addCalc("multiples", "easy", { op: "yes-multiple", n, m }, `Is ${m} a multiple of ${n}?`, yes ? "Yes" : "No", yes ? `${m} \xF7 ${n} = ${m / n}, a whole number, so yes.` : `${m} \xF7 ${n} is not a whole number, so no.`, "mc", ["Yes", "No"], "text");
+    addCalc("multiples", "easy", { op: "yes-multiple", n, m }, `Is ${m} a multiple of ${n}?`, yes ? "Yes" : "No", yes ? `${m} ÷ ${n} = ${m / n}, a whole number, so yes.` : `${m} ÷ ${n} is not a whole number, so no.`, "mc", ["Yes", "No"], "text");
   });
+
   [3, 5, 6, 8].forEach((n) => {
     const list = [1, 2, 3, 4].map((k) => n * k);
     const answer = list.join(", ");
     const wrong = [list.map((v) => v + 1).join(", "), list.slice(1).concat(n * 5).join(", "), [n, n * 2, n * 4, n * 5].join(", ")];
     addCalc("multiples", "medium", { op: "multiple-list", n, k: 4 }, `Which list shows the first 4 multiples of ${n}?`, answer, `Multiply ${n} by 1, 2, 3, and 4: ${answer}.`, "mc", [answer, ...wrong], "text");
   });
+
   for (const skill of SKILLS) {
     const count = questions.filter((q) => q.skill === skill.id).length;
     if (count < 8) throw new Error(`${skill.id} only has ${count}`);
   }
+
+  for (const q of questions) {
+    if (q.spec?.op === "tri-sides") {
+      const [a, b, c] = [...q.spec.sides].sort((x, y) => x - y);
+      if (a <= 0 || a + b <= c) throw new Error(`impossible triangle ${q.spec.sides}`);
+    }
+    if (q.spec?.op === "tri-angles") {
+      const sum = q.spec.angles.reduce((total, n) => total + n, 0);
+      if (sum !== 180 || q.spec.angles.some((n) => n <= 0)) throw new Error(`impossible angles ${q.spec.angles}`);
+    }
+    if (q.spec?.op === "sub" && q.spec.a < q.spec.b) throw new Error(`negative difference ${q.spec.a}-${q.spec.b}`);
+    if (q.type === "mc") {
+      const choices = (q.choices || []).map(String);
+      if (!choices.includes(String(q.answer))) throw new Error(`answer missing from choices: ${q.prompt}`);
+      if (new Set(choices).size !== choices.length) throw new Error(`duplicate choices: ${q.prompt}`);
+    }
+  }
+
   var QUESTIONS = questions;
+
   function questionsFor(skills, difficulties) {
     const wanted = new Set(difficulties);
     let pool = QUESTIONS.filter((q) => skills.includes(q.skill) && wanted.has(q.difficulty));
@@ -1883,7 +2044,7 @@ input[type="text"], input[type="password"], .draft {
     return pool;
   }
 
-  // js/levels.js
+// js/levels.js
   var WORLDS = [
     {
       id: 1,
@@ -1892,7 +2053,6 @@ input[type="text"], input[type="password"], .draft {
       term: 1,
       tagline: "Term 1 · the candy planet",
       art: "planet-1-sugarnova.jpg",
-      unlockStars: 0
     },
     {
       id: 2,
@@ -1901,7 +2061,6 @@ input[type="text"], input[type="password"], .draft {
       term: 2,
       tagline: "Term 2 · the fruit-forest planet",
       art: "planet-2-fructara.jpg",
-      unlockStars: 8
     },
     {
       id: 3,
@@ -1910,66 +2069,181 @@ input[type="text"], input[type="password"], .draft {
       term: 3,
       tagline: "Term 3 · coming soon",
       art: "planet-3-crystallis.jpg",
-      locked: true
-    }
+      locked: true,
+    },
   ];
-  function score(target, moves) {
-    return { type: "score", target, label: `Score ${target.toLocaleString("en-US")}`, moves };
-  }
-  function clear(candy, target, moves) {
-    return { type: "clear", candy, target, label: `Clear ${target} ${candyName(candy)}`, moves };
-  }
+
+  var LINES = {
+    angles: ["The Angle Arch is full of square corners and wide bends.", "Spot acute, right, and obtuse angles to sweep the fog off the arch.", "The Angle Arch shines again. Every corner is clear!"],
+    triangles: ["Triangle Tower leans three ways: equal sides, two matching sides, or all different.", "Name each triangle to stack the tower back up.", "Triangle Tower stands tall. You know every kind!"],
+    quads: ["Quad Court is a playground of four-sided shapes.", "Sort squares, rectangles, rhombuses, parallelograms, and trapezoids.", "Quad Court is open. Four sides, all sorted!"],
+    perimeter: ["The Perimeter Path walks all the way around the candy fences.", "Add every outer side. Only the outside counts.", "You walked the whole Perimeter Path. The fences glow!"],
+    words: ["The Name Nest hides giant numbers written in words.", "Read them up to one million and the nest lights up.", "The Name Nest can speak every big number again!"],
+    place: ["Place Peak stacks ones, tens, hundreds, and beyond.", "Find the digit and what it is worth to climb the peak.", "Place Peak is clear. Every digit knows its worth!"],
+    compare: ["Compare Cove has two number boats racing.", "Choose greater than, less than, or equal.", "Compare Cove is calm. You can tell which number wins!"],
+    round: ["Roundabout Ridge rolls numbers to the nearest hundred thousand.", "Look at the next digit and decide which way to roll.", "Roundabout Ridge is smooth. Huge numbers snap into place!"],
+    estimate: ["Estimate Orchard has too much fruit to count one by one.", "Round first, then add, subtract, multiply, or divide.", "The orchard is close enough and shining. Nice estimating!"],
+    addition: ["Addition Arcade stacks scores up to a million.", "Line up the digits and add from the ones place.", "Addition Arcade rings its bell. Those huge sums are yours!"],
+    subtraction: ["Subtraction Slide starts high and zooms down.", "Regroup when a digit is too small.", "You slid through every difference. The slide sparkles!"],
+    multiplication: ["Multiply Market sells candy in equal groups.", "Find products that can reach one million.", "Multiply Market is stocked. Equal groups, huge products!"],
+    division: ["Division Docks split cargo into equal boats.", "Divide big numbers by one or two digits.", "The docks are tidy. Every share is fair!"],
+    "word-problems": ["Story Square tells candy-shop tales with more than one step.", "Read carefully, then add, multiply, or divide.", "Story Square is bright. You solved the whole tale!"],
+    mdas: ["MDAS Grove has signs that must be read in order.", "Multiply or divide first, then add or subtract.", "The grove follows the right order again!"],
+    sentences: ["Sentence Stream matches stories to number sentences.", "Pick the sentence that tells the same story.", "The stream runs clear. Stories and sentences match!"],
+    convert: ["Measure Meadow stretches in meters, grams, and liters.", "Change units without losing the amount.", "Measure Meadow agrees on every unit!"],
+    time: ["Time Tree rings with hours, minutes, and seconds.", "Convert time and find how long something lasted.", "Time Tree chimes on the hour. You found the elapsed time!"],
+    "frac-types": ["Fraction Falls has proper, improper, and mixed drops.", "Name each kind of fraction as it falls.", "The falls sparkle. You know every fraction type!"],
+    mixed: ["Mixed Mill turns improper fractions into wholes plus a part.", "Rewrite them both ways.", "Mixed Mill is humming. Wholes and parts fit together!"],
+    numline: ["Line Lagoon marks fractions along a rope of numbers.", "Find the mark that matches the fraction.", "Line Lagoon is marked. Every fraction has a spot!"],
+    similar: ["Same-Slice Orchard adds pieces with the same denominator.", "Add or subtract, then simplify if you can.", "The orchard shares equal slices again!"],
+    dissimilar: ["Unlike Grove compares pieces that are different sizes.", "Order them from smallest to largest.", "Unlike Grove is sorted. Different sizes, clear order!"],
+    equivalent: ["Twin Berry Patch hides fractions that look different but match.", "Find equivalents and the simplest form.", "The twins match. Equivalent fractions are found!"],
+    factors: ["Factor Fen lists the numbers that divide evenly.", "Find every factor up to 100.", "Factor Fen is complete. Nothing was left out!"],
+    multiples: ["Multiple Meadow hops by the same step again and again.", "Find multiples up to 100.", "Multiple Meadow hops in a perfect pattern!"],
+  };
+
+  var DIFFICULTIES = [
+    ["easy"],
+    ["easy"],
+    ["easy"],
+    ["easy", "medium"],
+    ["easy", "medium"],
+    ["medium"],
+    ["medium"],
+    ["medium", "hard"],
+    ["medium", "hard"],
+    ["hard"],
+  ];
+  var MOVES = [24, 23, 22, 21, 20, 19, 18, 17, 16, 15];
+  var TARGETS = [600, 800, 1000, 1200, 1400, 1600, 1800, 2000, 2200, 2500];
+
+  var KINGDOMS = SKILLS.map((skill) => {
+    const termSkills = SKILLS.filter((item) => item.term === skill.term);
+    return {
+      id: skill.id,
+      world: skill.term,
+      n: termSkills.findIndex((item) => item.id === skill.id) + 1,
+      name: skill.name,
+      lesson: skill.lesson,
+      intro: LINES[skill.id].slice(0, 2),
+      ending: LINES[skill.id][2],
+    };
+  });
+
+  var LEVELS = KINGDOMS.flatMap((kingdom) => DIFFICULTIES.map((difficulties, index) => {
+    const target = TARGETS[index];
+    return {
+      id: `k-${kingdom.id}-${index + 1}`,
+      world: kingdom.world,
+      kingdom: kingdom.id,
+      n: index + 1,
+      name: `Level ${index + 1}`,
+      blurb: kingdom.lesson,
+      skills: [kingdom.id],
+      difficulties,
+      moves: MOVES[index],
+      goal: { type: "score", target, label: `Score ${target.toLocaleString("en-US")}` },
+    };
+  }));
+
+  var LEGACY_LEVELS = {
+    "nk-1": ["angles"],
+    "nk-2": ["triangles"],
+    "nk-3": ["quads"],
+    "nk-4": ["perimeter"],
+    "nk-5": ["words", "place"],
+    "nk-6": ["compare", "round"],
+    "nk-7": ["addition", "subtraction"],
+    "nk-8": ["multiplication", "estimate"],
+    "nk-9": ["division"],
+    "nk-10": ["word-problems"],
+    "ff-1": ["mdas", "sentences"],
+    "ff-2": ["convert"],
+    "ff-3": ["time"],
+    "ff-4": ["frac-types", "mixed", "numline"],
+    "ff-5": ["similar"],
+    "ff-6": ["dissimilar"],
+    "ff-7": ["equivalent"],
+    "ff-8": ["factors", "multiples"],
+  };
+
   function candyName(type) {
     return ["hearts", "suns", "blue stars", "clovers", "grapes", "drops"][type];
   }
-  var NK = [
-    ["nk-1", "Angles", "Spot acute, right, and obtuse angles.", ["angles"], ["easy"], 22, 700],
-    ["nk-2", "Triangles", "Name triangles by their sides and angles.", ["triangles"], ["easy", "medium"], 22, 1e3],
-    ["nk-3", "Quadrilaterals", "Tell squares, rectangles, and other quads apart.", ["quads"], ["easy", "medium"], 20, 1200],
-    ["nk-4", "Perimeter", "Walk all the way around each shape.", ["perimeter"], ["easy", "medium"], 20, 1400],
-    ["nk-5", "Big Numbers", "Read big numbers and place value.", ["words", "place"], ["easy", "medium"], 20, 1600],
-    ["nk-6", "Compare & Round", "Compare and round huge numbers.", ["compare", "round"], ["medium"], 20, 1800],
-    ["nk-7", "Add & Subtract", "Add and subtract up to a million.", ["addition", "subtraction"], ["medium"], 20, 2e3],
-    ["nk-8", "Multiply", "Multiply, then estimate to check.", ["multiplication", "estimate"], ["medium", "hard"], 18, 2100],
-    ["nk-9", "Divide", "Divide bigger numbers.", ["division"], ["medium", "hard"], 20, 2e3],
-    ["nk-10", "Word Problems", "Multi-step stories from the whole planet.", ["word-problems", "addition", "multiplication", "division"], ["medium", "hard"], 22, 2300]
-  ];
-  var FF = [
-    ["ff-1", "MDAS", "Multiply and divide before you add or subtract.", ["mdas", "sentences"], ["easy", "medium"], 22, 900],
-    ["ff-2", "Measures", "Convert length, mass, and capacity.", ["convert"], ["easy", "medium"], 20, 1200],
-    ["ff-3", "Time", "Change time units and find elapsed time.", ["time"], ["easy", "medium"], 20, 1400],
-    ["ff-4", "Fraction Basics", "Proper, improper, mixed, and the number line.", ["frac-types", "mixed", "numline"], ["easy", "medium"], 20, 1600],
-    ["ff-5", "Like Fractions", "Add and subtract fractions with the same denominator.", ["similar"], ["easy", "medium", "hard"], 18, 1800],
-    ["ff-6", "Unlike Fractions", "Compare and order unlike fractions.", ["dissimilar"], ["medium", "hard"], 18, 1900],
-    ["ff-7", "Equivalents", "Find equivalent fractions and simplest form.", ["equivalent"], ["easy", "medium"], 18, 2e3],
-    ["ff-8", "Factors & Multiples", "Factors and multiples up to 100.", ["factors", "multiples"], ["easy", "medium"], 18, 2100],
-    ["ff-9", "Forest Mix", "A little of everything on Fructara.", ["mdas", "convert", "similar", "equivalent"], ["medium"], 20, 2100],
-    ["ff-10", "Fructara Trial", "The hardest questions on Fructara.", ["mdas", "time", "similar", "dissimilar", "factors"], ["hard", "medium"], 22, 2300]
-  ];
-  function pack(world, rows) {
-    return rows.map((row, index) => {
-      const [id, name, blurb, skills, difficulties, moves, target] = row;
-      const goal = index === 3 && world === 1 ? clear(3, 12, moves) : index === 4 && world === 2 ? clear(0, 14, moves) : score(target, moves);
-      return {
-        id,
-        world,
-        n: index + 1,
-        name,
-        blurb,
-        skills,
-        difficulties,
-        moves: goal.moves,
-        goal: { type: goal.type, target: goal.target, candy: goal.candy, label: goal.label }
-      };
-    });
-  }
-  var LEVELS = [...pack(1, NK), ...pack(2, FF)];
+
+  var CANDY_LABEL = ["Heart", "Sun", "Blue star", "Clover", "Grape", "Drop"];
+
   function levelsIn(world) {
     return LEVELS.filter((level) => level.world === world);
   }
+
+  function kingdomsIn(world) {
+    return KINGDOMS.filter((kingdom) => kingdom.world === world);
+  }
+
+  function levelsInKingdom(id) {
+    return LEVELS.filter((level) => level.kingdom === id);
+  }
+
   function worldById(id) {
     return WORLDS.find((world) => world.id === id);
   }
+
+  function kingdomById(id) {
+    return KINGDOMS.find((kingdom) => kingdom.id === id);
+  }
+
+  function nextLevel(level) {
+    return levelsInKingdom(level.kingdom).find((item) => item.n === level.n + 1) || null;
+  }
+
+  function nextKingdom(kingdom) {
+    return kingdomsIn(kingdom.world).find((item) => item.n === kingdom.n + 1) || null;
+  }
+
+  function kingdomCleared(profile, kingdom) {
+    return levelsInKingdom(kingdom.id).every((level) => (profile.levels[level.id]?.stars || 0) >= 1);
+  }
+
+  function kingdomOpen(profile, kingdom) {
+    if (!kingdom) return false;
+    if (kingdom.n === 1) return true;
+    if ((profile.levels[`k-${kingdom.id}-1`]?.stars || 0) > 0) return true;
+    const previous = kingdomsIn(kingdom.world).find((item) => item.n === kingdom.n - 1);
+    return previous ? kingdomCleared(profile, previous) : false;
+  }
+
+  function planetOpen(profile, worldId) {
+    if (worldId === 1) return true;
+    if (worldId !== 2) return false;
+    if (profile.fructaraOpen) return true;
+    return kingdomsIn(1).every((kingdom) => kingdomCleared(profile, kingdom));
+  }
+
+  function planetSlides(worldId) {
+    if (worldId === 2) {
+      return [
+        { image: "planet-2-fructara.jpg", sky: true, text: "{name}, welcome to Fructara, the fruit-forest planet. A kingdom grows here for every Term 2 topic." },
+        { image: "story-2-fog.jpg", text: "MDAS, measures, time, fractions, factors, and multiples each lost their color to the Muddle Fog." },
+        { image: "story-1-galaxy.jpg", start: true, text: "Start in MDAS Grove. Clear all 10 levels and the next kingdom opens." },
+      ];
+    }
+    return [
+      { image: "story-1-galaxy.jpg", text: "{name}, this is Sugarnova, the candy planet. The fog hid a kingdom for every Term 1 topic." },
+      { image: "planet-1-sugarnova.jpg", sky: true, text: "Angles, shapes, big numbers, and word problems each have ten levels of their own." },
+      { image: "story-3-launch.jpg", start: true, text: "Kingdom 1, the Angle Arch, is open. Match, solve, and bring its color back!" },
+    ];
+  }
+
+  function kingdomSlides(kingdom) {
+    const planet = kingdom.world === 2 ? "planet-2-fructara.jpg" : "planet-1-sugarnova.jpg";
+    const alt = ["story-3-launch.jpg", "story-1-galaxy.jpg", "story-2-fog.jpg"][kingdom.n % 3];
+    return [
+      { image: planet, sky: true, text: kingdom.intro[0] },
+      { image: alt, start: true, text: kingdom.intro[1] },
+    ];
+  }
+
   function starsFor(level, state) {
     if (state.status !== "won") return 0;
     const ratio = state.movesLeft / level.moves;
@@ -1978,7 +2252,7 @@ input[type="text"], input[type="password"], .draft {
     return 1;
   }
 
-  // js/match3.js
+// js/match3.js
   var ROWS = 8;
   var COLS = 8;
   var CANDY_TYPES = 6;
@@ -2772,9 +3046,11 @@ input[type="text"], input[type="password"], .draft {
   };
 
   // js/storage.js
-  var KEY2 = "cmq-profiles-v1";
-  var WHOLE = /* @__PURE__ */ new Set(["ass", "hell", "damn", "crap", "stupid", "idiot", "hate", "bobo", "tanga", "gago", "ulol", "puta", "shit", "fuck", "bitch", "dick", "porn", "nazi", "kill", "sex", "sexy"]);
+  var KEY = "cmq-profiles-v1";
+
+  var WHOLE = new Set(["ass", "hell", "damn", "crap", "stupid", "idiot", "hate", "bobo", "tanga", "gago", "ulol", "puta", "shit", "fuck", "bitch", "dick", "porn", "nazi", "kill", "sex", "sexy"]);
   var STEMS = ["fuck", "shit", "bitch", "punyeta", "tarantado", "pakyu", "kingina", "leche"];
+
   function hashPin(pin, salt) {
     let h = 2166136261;
     const text = `${salt}:${pin}`;
@@ -2784,33 +3060,51 @@ input[type="text"], input[type="password"], .draft {
     }
     return (h >>> 0).toString(16);
   }
+
   function cleanName(raw) {
-    return String(raw || "").replace(/[^\p{L}\p{N} ]/gu, "").replace(/\s+/g, " ").trim().slice(0, 16);
+    return String(raw || "")
+      .replace(/[^\p{L}\p{N} ]/gu, "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 16);
   }
+
   function kindName(name) {
     const cleaned = cleanName(name);
     if (cleaned.length < 2 || !/\p{L}/u.test(cleaned)) return false;
-    const norm = cleaned.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[@4]/g, "a").replace(/3/g, "e").replace(/[1!]/g, "i").replace(/0/g, "o").replace(/5/g, "s").replace(/7/g, "t");
+    const norm = cleaned
+      .toLowerCase()
+      .normalize("NFKD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[@4]/g, "a")
+      .replace(/3/g, "e")
+      .replace(/[1!]/g, "i")
+      .replace(/0/g, "o")
+      .replace(/5/g, "s")
+      .replace(/7/g, "t");
     const words = norm.split(/[^a-z]+/).filter(Boolean);
     if (words.some((word) => WHOLE.has(word) || word.startsWith("putang") || word.startsWith("gago"))) return false;
     const flat = words.join("");
     if (STEMS.some((stem) => flat.includes(stem))) return false;
     return true;
   }
+
   function isoWeek(date) {
     const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
     const day = d.getUTCDay() || 7;
     d.setUTCDate(d.getUTCDate() + 4 - day);
     const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
-    const week = Math.ceil(((d - yearStart) / 864e5 + 1) / 7);
+    const week = Math.ceil(((d - yearStart) / 86400000 + 1) / 7);
     return `${d.getUTCFullYear()}-W${String(week).padStart(2, "0")}`;
   }
+
   var HATS = new Set(["none", "starlight", "kitty", "galaxy", "frog", "red", "cap"]);
   var OUTFITS = new Set(["explorer", "star", "knight", "forest", "rainbow", "pink"]);
   var SHOES = new Set(["sneakers", "boots", "sparkle", "star"]);
   var HAIR_ACC = new Set(["crown", "flower", "bow"]);
   var PETS = new Set(["none", "puppy", "kitty", "bird", "dragon"]);
   var SCENE_KEYS = new Set(SCENES.map((scene) => scene.id.slice(3)));
+
   function migrateProfile(profile) {
     const saved = profile.avatar || {};
     const next = {
@@ -2836,18 +3130,48 @@ input[type="text"], input[type="password"], .draft {
     profile.avatar = next;
     const owned = new Set(profile.owned || []);
     for (const id of DEFAULT_OWNED) owned.add(id);
-    profile.owned = [...owned];
+      profile.owned = [...owned];
     if (profile.seenStory === undefined) profile.seenStory = true;
+    profile.seenPlanets ||= {};
+    profile.seenKingdoms ||= {};
+    if (profile.levelMap !== "kingdoms-v1") {
+      const levels = profile.levels || {};
+      let oldSugarnova = 0;
+      let anyFructara = false;
+      for (const [id, rec] of Object.entries(levels)) {
+        if (!rec || !(rec.stars > 0)) continue;
+        if (id.startsWith("nk-")) oldSugarnova += rec.stars;
+        if (id.startsWith("ff-")) anyFructara = true;
+      }
+      for (const [oldId, skills] of Object.entries(LEGACY_LEVELS)) {
+        const rec = levels[oldId];
+        if (!rec || !(rec.stars > 0)) continue;
+        for (const skill of skills) {
+          const id = `k-${skill}-1`;
+          const prev = levels[id] || { stars: 0, best: 0, rewarded: false };
+          levels[id] = {
+            stars: Math.max(prev.stars || 0, rec.stars || 0),
+            best: Math.max(prev.best || 0, rec.best || 0),
+            rewarded: Boolean(prev.rewarded || rec.rewarded),
+          };
+        }
+      }
+      profile.levels = levels;
+      if (oldSugarnova >= 8 || anyFructara) profile.fructaraOpen = true;
+      profile.levelMap = "kingdoms-v1";
+    }
   }
+
   function loadDB() {
     try {
-      const parsed = JSON.parse(localStorage.getItem(KEY2) || "");
+      const parsed = JSON.parse(localStorage.getItem(KEY) || "");
       if (!parsed || typeof parsed !== "object") return { profiles: {}, currentId: null };
-      parsed.profiles || (parsed.profiles = {});
+      parsed.profiles ||= {};
       for (const profile of Object.values(parsed.profiles)) {
         try {
           migrateProfile(profile);
         } catch {
+          /* Keep a profile even if one field cannot be migrated. */
         }
       }
       return parsed;
@@ -2855,15 +3179,17 @@ input[type="text"], input[type="password"], .draft {
       return { profiles: {}, currentId: null };
     }
   }
+
   function saveDB(db) {
     try {
-      localStorage.setItem(KEY2, JSON.stringify(db));
+      localStorage.setItem(KEY, JSON.stringify(db));
       return true;
     } catch {
       return false;
     }
   }
-  function createProfile(name, pin, base2 = "girl") {
+
+  function createProfile(name, pin, base = "girl") {
     const id = typeof crypto.randomUUID === "function" ? crypto.randomUUID() : `p-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
     const now = Date.now();
     return {
@@ -2872,7 +3198,7 @@ input[type="text"], input[type="password"], .draft {
       pinHash: hashPin(pin, id),
       created: now,
       visits: 0,
-      avatar: { ...DEFAULT_AVATAR, base: base2 === "boy" ? "boy" : "girl" },
+      avatar: { ...DEFAULT_AVATAR, base: base === "boy" ? "boy" : "girl" },
       owned: [...DEFAULT_OWNED],
       gems: 0,
       levels: {},
@@ -2882,17 +3208,23 @@ input[type="text"], input[type="password"], .draft {
       badges: [],
       skills: {},
       challenge: { start: now, earned: 0, goal: 2400, days: 14, done: false },
-      week: { id: isoWeek(/* @__PURE__ */ new Date()), stars: 0 },
+      week: { id: isoWeek(new Date()), stars: 0 },
       remote: null,
-      seenStory: false
+      seenStory: false,
+      seenPlanets: {},
+      seenKingdoms: {},
+      fructaraOpen: false,
+      levelMap: "kingdoms-v1",
     };
   }
+
   var RANKS = [
     { id: "explorer", name: "Math Explorer", next: "Earn 12 stars to become a Number Knight." },
-    { id: "knight", name: "Number Knight", next: "Earn 8 stars on Fructara to become a Fraction Hero." },
-    { id: "hero", name: "Fraction Hero", next: "Clear both worlds and answer 40 questions to become a Math Champion." },
-    { id: "champion", name: "Math Champion", next: "You reached the top rank. Keep your streak glowing!" }
+    { id: "knight", name: "Number Knight", next: "Finish every Sugarnova kingdom to become a Fraction Hero." },
+    { id: "hero", name: "Fraction Hero", next: "Clear Sugarnova and Fructara and answer 40 questions to become a Math Champion." },
+    { id: "champion", name: "Math Champion", next: "You reached the top rank. Keep your streak glowing!" },
   ];
+
   var BADGES = [
     { id: "first-steps", name: "First Steps", desc: "Finish your first level" },
     { id: "star-collector", name: "Star Collector", desc: "Earn 10 stars" },
@@ -2906,43 +3238,50 @@ input[type="text"], input[type="password"], .draft {
     { id: "review-rookie", name: "Review Rookie", desc: "Answer 10 review questions" },
     { id: "mastery-spark", name: "Mastery Spark", desc: "Reach 80% on a topic after 5 tries" },
     { id: "gem-certificate", name: "Gem Certificate", desc: "Finish a 2,400 gem challenge" },
-    { id: "decorator", name: "Decorator", desc: "Unlock a background" }
+    { id: "decorator", name: "Decorator", desc: "Unlock a background" },
   ];
+
   function worldStars(profile, world) {
     return LEVELS.filter((level) => level.world === world).reduce((sum, level) => sum + (profile.levels[level.id]?.stars || 0), 0);
   }
+
   function totalStars(profile) {
     return worldStars(profile, 1) + worldStars(profile, 2);
   }
+
   function worldCleared(profile, world) {
     return LEVELS.filter((level) => level.world === world).every((level) => (profile.levels[level.id]?.stars || 0) >= 1);
   }
+
   function rankOf(profile) {
     if (worldCleared(profile, 1) && worldCleared(profile, 2) && profile.stats.correct >= 40) return RANKS[3];
     if (worldStars(profile, 2) >= 8) return RANKS[2];
     if (totalStars(profile) >= 12) return RANKS[1];
     return RANKS[0];
   }
+
   function refreshChallenge(profile, now = Date.now()) {
-    const windowMs = profile.challenge.days * 864e5;
+    const windowMs = profile.challenge.days * 86400000;
     if (now > profile.challenge.start + windowMs) {
       profile.challenge.start = now;
       profile.challenge.earned = 0;
       profile.challenge.done = false;
     }
   }
+
   function challengeView(profile, now = Date.now()) {
     refreshChallenge(profile, now);
-    const windowMs = profile.challenge.days * 864e5;
+    const windowMs = profile.challenge.days * 86400000;
     const left = Math.max(0, profile.challenge.start + windowMs - now);
     return {
       goal: profile.challenge.goal,
       earned: profile.challenge.earned,
-      daysLeft: Math.max(0, Math.ceil(left / 864e5)),
+      daysLeft: Math.max(0, Math.ceil(left / 86400000)),
       done: profile.challenge.done || profile.challenge.earned >= profile.challenge.goal,
-      contribution: profile.challenge.earned
+      contribution: profile.challenge.earned,
     };
   }
+
   function addGems(profile, amount) {
     if (amount <= 0) return;
     refreshChallenge(profile);
@@ -2950,6 +3289,7 @@ input[type="text"], input[type="password"], .draft {
     profile.challenge.earned += amount;
     if (profile.challenge.earned >= profile.challenge.goal) profile.challenge.done = true;
   }
+
   function collectBadges(profile) {
     const have = new Set(profile.badges);
     const stars = totalStars(profile);
@@ -2966,7 +3306,7 @@ input[type="text"], input[type="password"], .draft {
       ["review-rookie", profile.stats.reviewed >= 10],
       ["mastery-spark", Object.values(profile.skills).some((skill) => skill.tries >= 5 && skill.ok / skill.tries >= 0.8)],
       ["gem-certificate", profile.challenge.done],
-      ["decorator", profile.owned.some((id) => itemById(id)?.slot === "background" && itemById(id).price > 0)]
+      ["decorator", profile.owned.some((id) => itemById(id)?.slot === "background" && itemById(id).price > 0)],
     ];
     const fresh = [];
     for (const [id, ok] of checks) {
@@ -2977,17 +3317,20 @@ input[type="text"], input[type="password"], .draft {
     }
     return fresh;
   }
+
   function bumpWeek(profile, delta) {
-    const id = isoWeek(/* @__PURE__ */ new Date());
+    const id = isoWeek(new Date());
     if (!profile.week || profile.week.id !== id) profile.week = { id, stars: 0 };
     profile.week.stars += delta;
   }
+
   function rewardItem(profile) {
     const choices = ITEMS.filter((item) => item.painted && !item.retired && item.price > 0 && !profile.owned.includes(item.id));
     if (!choices.length) return null;
     return choices[Math.floor(Math.random() * choices.length)];
   }
-  function grantLevel(profile, level, stars, score2) {
+
+  function grantLevel(profile, level, stars, score) {
     const prev = profile.levels[level.id] || { stars: 0, best: 0, rewarded: false };
     const gained = Math.max(0, [0, 10, 20, 30][stars] - [0, 10, 20, 30][prev.stars]);
     addGems(profile, gained);
@@ -2995,7 +3338,7 @@ input[type="text"], input[type="password"], .draft {
     let bonusGems = 0;
     if (stars > 0 && !prev.rewarded) {
       item = rewardItem(profile);
-      if (item) {
+        if (item) {
         profile.owned.push(item.id);
         applyItem(profile, item);
         profile.lastUnlock = item.id;
@@ -3008,14 +3351,15 @@ input[type="text"], input[type="password"], .draft {
     bumpWeek(profile, Math.max(0, stars - prev.stars));
     profile.levels[level.id] = {
       stars: Math.max(prev.stars, stars),
-      best: Math.max(prev.best || 0, score2),
-      rewarded: prev.rewarded || stars > 0
+      best: Math.max(prev.best || 0, score),
+      rewarded: prev.rewarded || stars > 0,
     };
     const before = rankOf({ ...profile, levels: { ...profile.levels, [level.id]: prev } });
     const badges = collectBadges(profile);
     const rank = rankOf(profile);
     return { gems: gained + bonusGems, item, stars, badges, rank, rankUp: before.name !== rank.name };
   }
+
   function noteAnswer(profile, skill, correct, speedy, review = false) {
     if (correct) {
       profile.stats.correct += 1;
@@ -3033,6 +3377,7 @@ input[type="text"], input[type="password"], .draft {
     profile.skills[skill] = row;
     return collectBadges(profile);
   }
+
   function applyItem(profile, item) {
     if (!item || item.retired) return;
     if (item.id === "acc-none") {
@@ -3044,6 +3389,7 @@ input[type="text"], input[type="password"], .draft {
     }
     profile.avatar[wearField(item)] = item.key;
   }
+
   function buyItem(profile, item) {
     if (profile.owned.includes(item.id)) {
       applyItem(profile, item);
@@ -3057,17 +3403,26 @@ input[type="text"], input[type="password"], .draft {
     const badges = collectBadges(profile);
     return { ok: true, badges };
   }
+
+  function equipItem(profile, item) {
+    if (!profile.owned.includes(item.id)) return false;
+    applyItem(profile, item);
+    return true;
+  }
+
   function nextPrize(profile) {
     return ITEMS.filter((item) => item.painted && !item.retired && item.price > 0 && !profile.owned.includes(item.id)).sort((a, b) => a.price - b.price)[0] || null;
   }
+
   function mastery(profile, skill) {
     const row = profile.skills[skill];
     if (!row || !row.tries) return 0;
-    return Math.round(row.ok / row.tries * 100);
+    return Math.round((row.ok / row.tries) * 100);
   }
+
   function leaderRow(profile, scope = "all") {
-    const weekId2 = isoWeek(/* @__PURE__ */ new Date());
-    const weekStars = profile.week?.id === weekId2 ? profile.week.stars : 0;
+    const weekId = isoWeek(new Date());
+    const weekStars = profile.week?.id === weekId ? profile.week.stars : 0;
     const stars = scope === "world1" ? worldStars(profile, 1) : scope === "world2" ? worldStars(profile, 2) : scope === "week" ? weekStars : totalStars(profile);
     return {
       name: profile.name,
@@ -3076,14 +3431,15 @@ input[type="text"], input[type="password"], .draft {
       gems: profile.gems,
       world1: worldStars(profile, 1),
       world2: worldStars(profile, 2),
-      weekStars
+      weekStars,
     };
   }
+
   function findItem(id) {
     return itemById(id);
   }
 
-  // js/leaderboard.js
+// js/leaderboard.js
   function weekId(date = /* @__PURE__ */ new Date()) {
     const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
     const day = d.getUTCDay() || 7;
@@ -3199,6 +3555,7 @@ input[type="text"], input[type="password"], .draft {
     db: loadDB(),
     profile: null,
     world: 1,
+    kingdom: "angles",
     shopTab: "hat",
     boardScope: "all",
     boardTab: "online",
@@ -3220,47 +3577,61 @@ input[type="text"], input[type="password"], .draft {
     firstVisit: false,
     modal: null,
     storyStep: 0,
-    storyReplay: ""
+    storyReplay: "",
+    tale: null,
   };
+
   var leaderboard = createLeaderboard(resolveConfig(), () => S.db.profiles);
   if (leaderboard.mode !== "supabase") S.boardTab = "device";
+
   function resolveConfig() {
     const live = window.CANDY_MATH_CONFIG || {};
     return {
       supabaseUrl: (live.supabaseUrl || LEADERBOARD_CONFIG.supabaseUrl || "").trim(),
-      supabaseAnonKey: (live.supabaseAnonKey || LEADERBOARD_CONFIG.supabaseAnonKey || "").trim()
+      supabaseAnonKey: (live.supabaseAnonKey || LEADERBOARD_CONFIG.supabaseAnonKey || "").trim(),
     };
   }
+
   function esc(value) {
-    return String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
+    return String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
   }
+
   function wait(ms) {
     return new Promise((resolve) => setTimeout(resolve, ms));
   }
+
   function gemSVG(size = 28) {
     const id = `gem${Math.random().toString(36).slice(2, 7)}`;
     return `<svg class="gem" width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe6f7"/><stop offset=".35" stop-color="#ff4fa3"/><stop offset=".7" stop-color="#d423e0"/><stop offset="1" stop-color="#7a2cff"/></linearGradient></defs><path d="M32 3 58 24 32 62 6 24Z" fill="url(#${id})" stroke="#fff" stroke-width="2.5"/><path d="M6 24h52M32 3 18 24 32 62 46 24Z" fill="none" stroke="rgba(255,255,255,.8)" stroke-width="2"/><path d="M22 12 28 22 18 22Z" fill="rgba(255,255,255,.85)"/></svg>`;
   }
+
   function starSVG(on = true) {
     return `<svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true"><path d="m10 1 2.6 5.6L18 7.4l-4 4.1.9 6L10 14.8 5.1 17.5 6 11.5 2 7.4l5.4-.8Z" fill="${on ? "#ffd45a" : "rgba(255,255,255,.45)"}" stroke="${on ? "#e09a00" : "rgba(255,255,255,.7)"}" stroke-width="1"/></svg>`;
   }
+
   function chestSVG() {
     return `<svg width="72" height="56" viewBox="0 0 72 56" aria-hidden="true"><rect x="6" y="18" width="60" height="32" rx="6" fill="#c47a3a" stroke="#5a3874" stroke-width="3"/><path d="M6 30h60" stroke="#5a3874" stroke-width="3"/><path d="M10 18c0-10 12-16 26-16s26 6 26 16" fill="#e7a15a" stroke="#5a3874" stroke-width="3"/><rect x="32" y="26" width="8" height="10" rx="2" fill="#ffd45a" stroke="#5a3874" stroke-width="2"/></svg>`;
   }
+
   var CANDY_FILES = ["candy-heart", "candy-star-yellow", "candy-star-blue", "candy-star-green", "candy-orb", "candy-drop"];
+
   function candySVG(cell) {
     const mark = cell.special ? `<span class="candy-mark ${cell.special}"></span>` : "";
     return `<span class="candy-wrap">${mark}<img class="candy" src="${spriteURL(`${CANDY_FILES[cell.type]}.png`)}" alt=""></span>`;
   }
+
   function powerArt(kind) {
-    if (kind === "line") return "\u2728";
-    if (kind === "color") return "\u{1F308}";
-    if (kind === "shuffle") return "\u{1F500}";
-    if (kind === "moves") return "\u{1F463}";
-    return "\u{1F4A3}";
+    if (kind === "line") return "✨";
+    if (kind === "color") return "🌈";
+    if (kind === "shuffle") return "🔀";
+    if (kind === "moves") return "👣";
+    return "💣";
   }
+
   var POWER_LABEL = { bomb: "BOMB", line: "LINE CLEAR", color: "COLOR BOMB", shuffle: "SHUFFLE", moves: "EXTRA MOVES" };
+
   var storageWarned = false;
+
   function save() {
     if (saveDB(S.db) || storageWarned) return;
     storageWarned = true;
@@ -3268,33 +3639,38 @@ input[type="text"], input[type="password"], .draft {
     if (!el) return;
     toast("Progress can't be saved in this browser mode.");
   }
+
   function toast(message) {
     const el = document.getElementById("toast");
     el.textContent = message;
     el.hidden = false;
     clearTimeout(S.toastTimer);
-    S.toastTimer = setTimeout(() => {
-      el.hidden = true;
-    }, 2400);
+    S.toastTimer = setTimeout(() => { el.hidden = true; }, 2400);
   }
+
   function overlay(html) {
     document.getElementById("overlay").innerHTML = html || "";
   }
+
   function stopTimer() {
     if (S.timer) clearInterval(S.timer);
     S.timer = null;
   }
+
   function playerChip(profile) {
     const rank = rankOf(profile).name;
     return `<button class="who" data-action="profile" type="button"><span class="who-face">${chibiSVG(profile.avatar, 46)}</span><span class="who-text"><strong>${esc(profile.name)}</strong><em>${esc(rank)}</em></span></button>`;
   }
+
   function dock(active) {
     const items = [["review", "Quests"], ["shop", "Customize"], ["planets", "Planets"]];
     return `<nav class="dock">${items.map(([id, label]) => `<button type="button" data-action="${id}" class="${active === id ? "active" : ""}">${label}</button>`).join("")}</nav>`;
   }
+
   function soundButton() {
-    return `<button class="icon-btn" type="button" data-action="sound" aria-label="${audio.muted ? "Unmute" : "Mute"}">${audio.muted ? "\u{1F507}" : "\u{1F50A}"}</button>`;
+    return `<button class="icon-btn" type="button" data-action="sound" aria-label="${audio.muted ? "Unmute" : "Mute"}">${audio.muted ? "🔇" : "🔊"}</button>`;
   }
+
   function gemPanel(profile) {
     const prize = nextPrize(profile);
     const away = prize ? Math.max(0, prize.price - profile.gems) : 0;
@@ -3302,69 +3678,73 @@ input[type="text"], input[type="password"], .draft {
     const challengeStart = profile.challenge.start;
     const challenge = challengeView(profile);
     if (profile.challenge.start !== challengeStart) save();
-    const pct = Math.min(100, Math.round(challenge.earned / challenge.goal * 100));
+    const pct = Math.min(100, Math.round((challenge.earned / challenge.goal) * 100));
     const art = unlock ? chibiSVG({ ...profile.avatar, [unlock.slot]: unlock.key }, 92) : chestSVG();
     return `<aside class="gem-panel">
-    <h2>Gem achievements</h2>
-    <div class="total-label">Your total gems</div>
-    <div class="total-row">${gemSVG(42)} ${profile.gems.toLocaleString("en-US")}</div>
-    <div class="unlock-card">
-      <div class="red-flag">New unlock</div>
-      <div class="unlock-name">${unlock ? esc(unlock.name) : "Play a level to unlock a prize"}</div>
-      ${art}
-      ${unlock ? `<div class="new-flag" style="position:static;display:inline-block;margin-top:4px">NEW!</div>` : ""}
-    </div>
-    <div class="chest-block">
-      <strong>Treasure chest</strong>
-      <span class="away">${prize ? away === 0 ? "Ready to open!" : `${away} gems away` : "All prizes yours!"}</span>
-      ${chestSVG()}
-    </div>
-    <button class="btn purple wide" type="button" data-action="shop">\u{1F3A8} Customize</button>
-    <div class="challenge">
-      <h3>Gem challenge</h3>
-      <div class="ch-count">${gemSVG(18)} ${challenge.earned.toLocaleString("en-US")} of ${challenge.goal.toLocaleString("en-US")}</div>
-      <div class="bar"><span style="width:${pct}%"></span></div>
-      <div class="ch-meta"><span>\u{1F4C5} ${challenge.daysLeft} days left</span><span>Your contribution ${challenge.contribution}</span></div>
-      <div class="reward-line">${challenge.done ? `<button class="btn gold tiny" type="button" data-action="cert">View certificate</button>` : "Reward: certificate"}</div>
-    </div>
-  </aside>`;
+      <h2>Gem achievements</h2>
+      <div class="total-label">Your total gems</div>
+      <div class="total-row">${gemSVG(42)} ${profile.gems.toLocaleString("en-US")}</div>
+      <div class="unlock-card">
+        <div class="red-flag">New unlock</div>
+        <div class="unlock-name">${unlock ? esc(unlock.name) : "Play a level to unlock a prize"}</div>
+        ${art}
+        ${unlock ? `<div class="new-flag" style="position:static;display:inline-block;margin-top:4px">NEW!</div>` : ""}
+      </div>
+      <div class="chest-block">
+        <strong>Treasure chest</strong>
+        <span class="away">${prize ? (away === 0 ? "Ready to open!" : `${away} gems away`) : "All prizes yours!"}</span>
+        ${chestSVG()}
+      </div>
+      <button class="btn purple wide" type="button" data-action="shop">🎨 Customize</button>
+      <div class="challenge">
+        <h3>Gem challenge</h3>
+        <div class="ch-count">${gemSVG(18)} ${challenge.earned.toLocaleString("en-US")} of ${challenge.goal.toLocaleString("en-US")}</div>
+        <div class="bar"><span style="width:${pct}%"></span></div>
+        <div class="ch-meta"><span>📅 ${challenge.daysLeft} days left</span><span>Your contribution ${challenge.contribution}</span></div>
+        <div class="reward-line">${challenge.done ? `<button class="btn gold tiny" type="button" data-action="cert">View certificate</button>` : "Reward: certificate"}</div>
+      </div>
+    </aside>`;
   }
+
   function loginHTML() {
     const profiles = Object.values(S.db.profiles);
     const picture = spriteURL(sceneFile("world", 1));
     return `<section class="login scene-page" style="background-image:url('${picture}')">
-    <div class="title-block"><div class="ribbon">Candy Math Kingdoms</div><h1>Who's playing?</h1><p>Grade 4 math, match-3 style. Saved on this device.</p></div>
-    ${profiles.length ? `<div class="profile-list">${profiles.map((profile) => `<button class="profile-pick ${S.draftName === profile.name ? "selected" : ""}" type="button" data-action="pick-name" data-name="${esc(profile.name)}">${chibiSVG(profile.avatar, 54)}<span><strong>${esc(profile.name)}</strong><br><small>${esc(rankOf(profile).name)}</small></span></button>`).join("")}</div>` : ""}
-    <div class="card">
-      <p class="base-label">Pick your explorer</p>
-      <div class="bases">
-        <button type="button" data-action="base" data-base="girl" class="${S.draftBase === "girl" ? "on" : ""}">${chibiSVG({ base: "girl" }, 72)}<span>Girl</span></button>
-        <button type="button" data-action="base" data-base="boy" class="${S.draftBase === "boy" ? "on" : ""}">${chibiSVG({ base: "boy" }, 72)}<span>Boy</span></button>
+      <div class="title-block"><div class="ribbon">Candy Math Kingdoms</div><h1>Who's playing?</h1><p>Grade 4 math, match-3 style. Saved on this device.</p></div>
+      ${profiles.length ? `<div class="profile-list">${profiles.map((profile) => `<button class="profile-pick ${S.draftName === profile.name ? "selected" : ""}" type="button" data-action="pick-name" data-name="${esc(profile.name)}">${chibiSVG(profile.avatar, 54)}<span><strong>${esc(profile.name)}</strong><br><small>${esc(rankOf(profile).name)}</small></span></button>`).join("")}</div>` : ""}
+      <div class="card">
+        <p class="base-label">Pick your explorer</p>
+        <div class="bases">
+          <button type="button" data-action="base" data-base="girl" class="${S.draftBase === "girl" ? "on" : ""}">${chibiSVG({ base: "girl" }, 72)}<span>Girl</span></button>
+          <button type="button" data-action="base" data-base="boy" class="${S.draftBase === "boy" ? "on" : ""}">${chibiSVG({ base: "boy" }, 72)}<span>Boy</span></button>
+        </div>
+        <label for="name">Name</label>
+        <input id="name" type="text" maxlength="16" autocomplete="nickname" value="${esc(S.draftName)}" data-bind="draftName" placeholder="Your first name">
+        <label for="pin">4-digit PIN</label>
+        <input id="pin" type="password" inputmode="numeric" maxlength="4" value="${esc(S.draftPin)}" data-bind="draftPin" placeholder="••••">
+        <label for="pin2">Type the PIN again if you are new</label>
+        <input id="pin2" type="password" inputmode="numeric" maxlength="4" value="${esc(S.draftPin2)}" data-bind="draftPin2" placeholder="••••">
+        <p class="error">${esc(S.formError)}</p>
+        <button class="btn pink wide" type="button" data-action="login">Play</button>
       </div>
-      <label for="name">Name</label>
-      <input id="name" type="text" maxlength="16" autocomplete="nickname" value="${esc(S.draftName)}" data-bind="draftName" placeholder="Your first name">
-      <label for="pin">4-digit PIN</label>
-      <input id="pin" type="password" inputmode="numeric" maxlength="4" value="${esc(S.draftPin)}" data-bind="draftPin" placeholder="\u2022\u2022\u2022\u2022">
-      <label for="pin2">Type the PIN again if you are new</label>
-      <input id="pin2" type="password" inputmode="numeric" maxlength="4" value="${esc(S.draftPin2)}" data-bind="draftPin2" placeholder="\u2022\u2022\u2022\u2022">
-      <p class="error">${esc(S.formError)}</p>
-      <button class="btn pink wide" type="button" data-action="login">Play</button>
-    </div>
-  </section>`;
+    </section>`;
   }
+
   function greetHTML() {
     const profile = S.profile;
     const hello = S.firstVisit ? "Welcome" : "Welcome back";
     const picture = spriteURL(sceneFile(profile.avatar.background, S.world));
     return `<section class="greet card scene-page" style="background-image:url('${picture}')">${chibiSVG(profile.avatar, 180, { scene: true, world: S.world })}
-    <h1>${hello}, ${esc(profile.name)}!</h1>
-    <p class="rank-pill">${esc(rankOf(profile).name)}</p>
-    <p>${S.firstVisit ? "This explorer is yours. Win levels, earn gems, and dress them up." : "Your stars, gems, and outfit were waiting here."}</p>
-    <button class="btn pink wide" type="button" data-action="planets">Let's play!</button>
-  </section>`;
+      <h1>${hello}, ${esc(profile.name)}!</h1>
+      <p class="rank-pill">${esc(rankOf(profile).name)}</p>
+      <p>${S.firstVisit ? "This explorer is yours. Win levels, earn gems, and dress them up." : "Your stars, gems, and outfit were waiting here."}</p>
+      <button class="btn pink wide" type="button" data-action="planets">Let's play!</button>
+    </section>`;
   }
+
   var NODES = [[22, 78], [40, 64], [24, 52], [42, 40], [62, 30], [44, 20], [66, 14], [82, 28], [64, 44], [82, 58]];
-  const STORY = [
+
+  var STORY = [
     { image: "story-1-galaxy.jpg", text: "Far beyond the clouds, three planets glow in the Candy Galaxy: sweet Sugarnova, leafy Fructara, and sparkling Crystallis." },
     { image: "story-2-fog.jpg", text: "One day the grumpy Muddle Fog drifted in and scrambled every number! The kingdoms lost their colors, and the candies stopped shining." },
     { image: "story-3-launch.jpg", text: "Only a Math Explorer can clear the fog. Every correct answer pops a power-up and brings a kingdom's color back!" },
@@ -3397,70 +3777,144 @@ input[type="text"], input[type="password"], .draft {
     } else {
       S.profile.seenStory = true;
       S.world = 1;
-      S.screen = "map";
+      S.kingdom = "angles";
       save();
+      if (!S.profile.seenPlanets[1]) {
+        openTale("planet");
+        return;
+      }
+      S.screen = "kingdoms";
     }
     render();
   }
 
   function planetsHTML() {
     const profile = S.profile;
-    const sugarnovaStars = worldStars(profile, 1);
     const cards = WORLDS.map((world) => {
-      const locked = world.locked || (world.id === 2 && sugarnovaStars < 8);
-      const note = world.locked ? "Coming soon" : world.id === 2 && locked ? "Earn 8 stars on Sugarnova" : world.tagline;
+      const locked = world.locked || !planetOpen(profile, world.id);
+      const note = world.locked ? "Coming soon" : locked ? "Finish every Sugarnova kingdom" : world.tagline;
       return `<button class="planet-card ${locked ? "locked" : ""}" type="button" data-action="pick-planet" data-world="${world.id}">
         <img src="${spriteURL(world.art)}" alt="">
         <span><strong>${esc(world.title)}</strong><small>${esc(note)}</small></span>
       </button>`;
     }).join("");
-    return `${topbar()}<section class="sheet"><h1>Candy Galaxy</h1><p>Pick a planet. Each kingdom is one topic to clear.</p><div class="planet-grid">${cards}</div></section>${dock("planets")}`;
+    return `${topbar()}<section class="sheet"><h1>Candy Galaxy</h1><p>Pick a planet. Each kingdom is one topic, with 10 levels inside.</p><div class="planet-grid">${cards}</div></section>${dock("planets")}`;
   }
+
+  function taleSlides() {
+    if (S.tale?.kind === "kingdom") return kingdomSlides(kingdomById(S.kingdom));
+    return planetSlides(S.world);
+  }
+
+  function taleHTML() {
+    const slides = taleSlides();
+    const slide = slides[S.tale.step] || slides[0];
+    const text = slide.text.replaceAll("{name}", S.profile.name);
+    const sky = slide.sky ? " story-sky" : "";
+    return `${topbar()}<section class="story${sky}" style="background-image:url('${spriteURL(slide.image)}')">
+      <div class="story-card">
+        <p>${esc(text)}</p>
+        <div class="story-actions">
+          <button class="btn purple" type="button" data-action="tale-skip">Skip</button>
+          ${slide.start
+            ? `<button class="btn pink" type="button" data-action="tale-next">Start</button>`
+            : `<button class="btn pink" type="button" data-action="tale-next">Next</button>`}
+        </div>
+      </div>
+    </section>`;
+  }
+
+  function openTale(kind, replay) {
+    S.tale = { kind, step: 0, replay: replay || "" };
+    S.screen = "tale";
+    render();
+  }
+
+  function finishTale() {
+    const tale = S.tale || { kind: "planet", replay: "" };
+    S.tale = null;
+    if (tale.replay) {
+      S.screen = tale.replay;
+      render();
+      return;
+    }
+    if (tale.kind === "kingdom") {
+      S.profile.seenKingdoms[S.kingdom] = true;
+      save();
+      go("map");
+      return;
+    }
+    S.profile.seenPlanets[S.world] = true;
+    save();
+    go("kingdoms");
+  }
+
+  function kingdomsHTML() {
+    const profile = S.profile;
+    const world = worldById(S.world);
+    const cards = kingdomsIn(S.world).map((kingdom) => {
+      const open = kingdomOpen(profile, kingdom);
+      const done = levelsInKingdom(kingdom.id).filter((level) => profile.levels[level.id]?.stars > 0).length;
+      return `<button class="kingdom-card ${open ? "" : "locked"}" type="button" data-action="pick-kingdom" data-id="${kingdom.id}">
+        <span class="k-num">${open ? kingdom.n : "🔒"}</span>
+        <span><strong>${esc(kingdom.name)}</strong><small>${open ? `${done} / 10 levels` : "Locked"} · ${esc(kingdom.lesson)}</small></span>
+      </button>`;
+    }).join("");
+    return `${topbar()}<section class="sheet">
+      <h1>${esc(world.name)}</h1>
+      <p>${esc(world.tagline)}. Only kingdom 1 starts open. Finish all 10 levels to unlock the next kingdom.</p>
+      <button class="btn gold" type="button" data-action="planet-story">Watch planet story</button>
+      <div class="kingdom-list">${cards}</div>
+    </section>${dock("planets")}`;
+  }
+
   function mapHTML() {
     const profile = S.profile;
     const world = worldById(S.world);
-    const levels = levelsIn(S.world);
-    const unlockedWorld = worldStars(profile, 1) >= 8;
+    const kingdom = kingdomById(S.kingdom) || kingdomsIn(S.world)[0];
+    const levels = levelsInKingdom(kingdom.id);
     const colors = ["blue", "purple", "green"];
     const current = levels.find((level) => !(profile.levels[level.id]?.stars > 0)) || levels[levels.length - 1];
     const d = NODES.map((point, index) => `${index ? "L" : "M"}${point[0]} ${point[1]}`).join(" ");
     const nodes = levels.map((level, index) => {
       const [x, y] = NODES[index];
       const stars = profile.levels[level.id]?.stars || 0;
-      const open = level.n === 1 || profile.levels[levels[index - 1].id]?.stars > 0;
+      const open = level.n === 1 || (profile.levels[levels[index - 1].id]?.stars > 0);
       const starRow = `<span class="node-stars">${[1, 2, 3].map((n) => starSVG(n <= stars)).join("")}</span>`;
-      return `<button class="node ${colors[index % 3]} ${level.id === current.id ? "current" : ""} ${open ? "" : "locked"}" style="left:${x}%;top:${y}%" type="button" data-action="level" data-id="${level.id}" aria-label="${esc(level.name)}">${open ? level.n : "\u{1F512}"}${stars ? starRow : ""}<span class="node-name">${esc(level.name)}</span></button>`;
+      return `<button class="node ${colors[index % 3]} ${level.id === current.id ? "current" : ""} ${open ? "" : "locked"}" style="left:${x}%;top:${y}%" type="button" data-action="level" data-id="${level.id}" aria-label="Level ${level.n}">${open ? level.n : "🔒"}${stars ? starRow : ""}</button>`;
     }).join("");
     const hero = NODES[current.n - 1];
     const picture = spriteURL(sceneFile(profile.avatar.background, S.world));
     return `${topbar()}
-    <div class="map-layout">
-      <div>
-        <div class="world-banners">
-          <button class="ribbon wood" type="button" data-action="planets"><span>${esc(world.title)}<small>${esc(world.tagline)}</small></span></button>
+      <div class="map-layout">
+        <div>
+          <div class="world-banners">
+            <button class="ribbon wood" type="button" data-action="kingdoms"><span>${esc(kingdom.name)}<small>Kingdom ${kingdom.n} · ${esc(world.name)}</small></span></button>
+          </div>
+          <div class="scene" style="background-image:url('${picture}')">
+            <svg class="scene-art" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+              <path d="${d}" fill="none" stroke="rgba(120,70,20,.35)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="${d}" fill="none" stroke="#fff6d8" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="${d}" fill="none" stroke="#f0b429" stroke-width="1.2" stroke-dasharray="1.6 1.8" stroke-linecap="round"/>
+            </svg>
+            ${nodes}
+            <div class="hero" style="left:${hero[0]}%;top:${hero[1]}%">${chibiSVG(profile.avatar, 92)}</div>
+          </div>
+          <div class="float-actions">
+            <button class="round-btn back" type="button" data-action="kingdoms" aria-label="Kingdoms">←</button>
+            <button class="btn gold tiny" type="button" data-action="kingdom-story">Watch story</button>
+            <button class="round-btn help" type="button" data-action="help" aria-label="How to play">?</button>
+          </div>
         </div>
-        <div class="scene" style="background-image:url('${picture}')">
-          <svg class="scene-art" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-            <path d="${d}" fill="none" stroke="rgba(120,70,20,.35)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="${d}" fill="none" stroke="#fff6d8" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="${d}" fill="none" stroke="#f0b429" stroke-width="1.2" stroke-dasharray="1.6 1.8" stroke-linecap="round"/>
-          </svg>
-          ${S.world === 1 ? `<svg class="ruler" viewBox="0 0 140 36" aria-hidden="true"><rect x="2" y="8" width="136" height="18" rx="3" fill="#e7c48a" stroke="#6b4420" stroke-width="2"/>${Array.from({ length: 12 }, (_, i) => `<path d="M${12 + i * 10} 8v${i % 2 ? 8 : 12}" stroke="#6b4420" stroke-width="1.4"/>`).join("")}</svg>` : ""}
-          ${nodes}
-          <div class="hero" style="left:${hero[0]}%;top:${hero[1]}%">${chibiSVG(profile.avatar, 92)}</div>
-        </div>
-        <div class="float-actions">
-          <button class="round-btn back" type="button" data-action="planets" aria-label="Planets">\u2190</button>
-          <button class="round-btn help" type="button" data-action="help" aria-label="How to play">?</button>
-        </div>
+        ${gemPanel(profile)}
       </div>
-      ${gemPanel(profile)}
-    </div>
-    ${dock("map")}`;
+      ${dock("planets")}`;
   }
+
   function topbar() {
-    return `<header class="topbar">${playerChip(S.profile)}<span class="spacer"></span><button class="icon-btn" type="button" data-action="board" aria-label="Leaderboard">\u{1F3C6}</button>${soundButton()}</header>`;
+    return `<header class="topbar">${playerChip(S.profile)}<span class="spacer"></span><button class="icon-btn" type="button" data-action="board" aria-label="Leaderboard">🏆</button>${soundButton()}</header>`;
   }
+
   function itemEquipped(profile, item) {
     if (item.id === "acc-none") return ["neck", "face", "hair", "hand"].every((slot) => profile.avatar[slot] === "none");
     return profile.avatar[wearField(item)] === item.key;
@@ -3471,11 +3925,26 @@ input[type="text"], input[type="password"], .draft {
     const tab = TABS.some((item) => item.id === S.shopTab) ? S.shopTab : "hat";
     const items = itemsIn(tab);
     const reward = S.celebrate;
-    const banner = reward ? `<div class="ribbon celebrate-sparkle">Level Complete!</div><p class="win-line"><strong>Great job, ${esc(profile.name)}!</strong> You got ${reward.gems} gems${reward.item ? ` + ${esc(reward.item.name)}!` : "!"}${reward.rankUp ? ` New rank: ${esc(reward.rank.name)}!` : ""}</p><p>${"★".repeat(reward.stars)}${"☆".repeat(3 - reward.stars)} · ${esc(reward.level.name)}</p>` : "";
+    const wonKingdom = reward?.level?.kingdom ? kingdomById(reward.level.kingdom) : null;
+    const ending = reward?.level?.n === 10 ? wonKingdom?.ending || "" : "";
+    const wonName = wonKingdom ? `${wonKingdom.name} ${reward.level.name}` : reward?.level?.name || "";
+    const banner = reward ? `<div class="ribbon celebrate-sparkle">Level Complete!</div><p class="win-line"><strong>Great job, ${esc(profile.name)}!</strong> You got ${reward.gems} gems${reward.item ? ` + ${esc(reward.item.name)}!` : "!"}${reward.rankUp ? ` New rank: ${esc(reward.rank.name)}!` : ""}</p><p>${"★".repeat(reward.stars)}${"☆".repeat(3 - reward.stars)} · ${esc(wonName)}${ending ? ` · ${esc(ending)}` : ""}</p><div class="win-actions"><button class="btn pink wide" type="button" data-action="next-level">Next</button><div class="win-row"><button class="btn gold" type="button" data-action="replay">Replay</button><button class="btn purple" type="button" data-action="kingdom-map">Map</button></div></div>` : "";
     const cards = items.filter((item) => !item.retired).map((item) => {
-      const art = item.slot === "background" ? spriteURL(item.file || sceneFile("world", S.world)) : item.card ? spriteURL(item.card) : item.id === "acc-none" || item.id === "pet-none" ? "" : spriteURL(`${item.id}.png`);
+      const art = item.slot === "background"
+        ? spriteURL(item.file || sceneFile("world", S.world))
+        : item.card ? spriteURL(item.card) : item.id === "acc-none" || item.id === "pet-none" ? "" : spriteURL(`${item.id}.png`);
       const need = item.price > 0 && !profile.owned.includes(item.id) ? Math.max(0, item.price - profile.gems) : 0;
-      return { id: item.id, name: item.name, owned: profile.owned.includes(item.id), equipped: itemEquipped(profile, item), price: item.price, art, thumb: item.slot === "background", need, fresh: profile.freshItem === item.id };
+      return {
+        id: item.id,
+        name: item.name,
+        owned: profile.owned.includes(item.id),
+        equipped: itemEquipped(profile, item),
+        price: item.price,
+        art,
+        thumb: item.slot === "background",
+        need,
+        fresh: profile.freshItem === item.id,
+      };
     });
     const bases = ["girl", "boy"].map((base) => `<button type="button" data-action="base-equip" data-base="${base}" class="${(profile.avatar.base === "boy" ? "boy" : "girl") === base ? "on" : ""}">${chibiSVG({ ...profile.avatar, base }, 72)}<span>${base === "girl" ? "Girl" : "Boy"}</span></button>`).join("");
     return `${topbar()}<section class="sheet shop-head ${reward ? "just-won" : ""}">
@@ -3502,47 +3971,53 @@ input[type="text"], input[type="password"], .draft {
     const stars = worldStars(profile, 1) + worldStars(profile, 2);
     const picture = spriteURL(sceneFile(profile.avatar.background, S.world));
     return `${topbar()}<section class="sheet scene-page" style="text-align:center;background-image:url('${picture}')">
-    ${chibiSVG(profile.avatar, 160, { scene: true, world: S.world })}
-    <div class="name-tag">${esc(profile.name)}</div>
-    <p class="rank-pill">${esc(rank.name)}</p>
-    <p>${esc(rank.next)}</p>
-    <div class="stat-grid">
-      <div class="stat"><b>${stars}</b><br>Stars</div>
-      <div class="stat"><b>${profile.gems}</b><br>Gems</div>
-      <div class="stat"><b>${profile.stats.correct}</b><br>Correct answers</div>
-      <div class="stat"><b>${profile.stats.bestStreak}</b><br>Best streak</div>
-    </div>
-    <h2>Badges</h2>
-    <div class="badge-grid">${BADGES.map((badge) => `<div class="badge ${profile.badges.includes(badge.id) ? "" : "off"}"><strong>${esc(badge.name)}</strong><br><small>${esc(badge.desc)}</small></div>`).join("")}</div>
-    <button class="btn gold wide" type="button" data-action="cert">Certificate</button>
-    <button class="btn gold wide" type="button" data-action="watch-story">Watch story</button>
-    <button class="btn blue wide" type="button" data-action="login">Switch player</button>
-  </section>${dock("profile")}`;
+      ${chibiSVG(profile.avatar, 160, { scene: true, world: S.world })}
+      <div class="name-tag">${esc(profile.name)}</div>
+      <p class="rank-pill">${esc(rank.name)}</p>
+      <p>${esc(rank.next)}</p>
+      <div class="stat-grid">
+        <div class="stat"><b>${stars}</b><br>Stars</div>
+        <div class="stat"><b>${profile.gems}</b><br>Gems</div>
+        <div class="stat"><b>${profile.stats.correct}</b><br>Correct answers</div>
+        <div class="stat"><b>${profile.stats.bestStreak}</b><br>Best streak</div>
+      </div>
+      <h2>Badges</h2>
+      <div class="badge-grid">${BADGES.map((badge) => `<div class="badge ${profile.badges.includes(badge.id) ? "" : "off"}"><strong>${esc(badge.name)}</strong><br><small>${esc(badge.desc)}</small></div>`).join("")}</div>
+      <button class="btn gold wide" type="button" data-action="cert">Certificate</button>
+      <button class="btn gold wide" type="button" data-action="watch-story">Watch story</button>
+      <button class="btn blue wide" type="button" data-action="login">Switch player</button>
+    </section>${dock("profile")}`;
   }
+
   function boardHTML() {
-    const rows = S.boardTab === "device" ? Object.values(S.db.profiles).map((profile) => leaderRow(profile, S.boardScope)).sort((a, b) => b.stars - a.stars || b.gems - a.gems) : S.boardRows;
+    const rows = S.boardTab === "device"
+      ? Object.values(S.db.profiles).map((profile) => leaderRow(profile, S.boardScope)).sort((a, b) => b.stars - a.stars || b.gems - a.gems)
+      : S.boardRows;
     const starLabel = S.boardScope === "world1" ? "Kingdom stars" : S.boardScope === "world2" ? "Forest stars" : S.boardScope === "week" ? "Week stars" : "Stars";
-    const offlineNote = S.boardTab === "online" && leaderboard.mode === "local" ? `<p>The world board needs a free Supabase setup. Ask a grown-up to follow the README. Players on this device still show up here.</p>` : S.boardNote ? `<p>${esc(S.boardNote)}</p>` : "";
+    const offlineNote = S.boardTab === "online" && leaderboard.mode === "local"
+      ? `<p>The world board needs a free Supabase setup. Ask a grown-up to follow the README. Players on this device still show up here.</p>`
+      : S.boardNote ? `<p>${esc(S.boardNote)}</p>` : "";
     return `${topbar()}<section class="sheet">
-    <h1>Star Board</h1>
-    <p>Names, ranks, stars, and gems only.</p>
-    <div class="mode-switch">
-      <button type="button" data-action="board-tab" data-tab="device" class="${S.boardTab === "device" ? "active" : ""}">This device</button>
-      <button type="button" data-action="board-tab" data-tab="online" class="${S.boardTab === "online" ? "active" : ""}">Everyone</button>
-    </div>
-    <div class="filters">
-      ${[["all", "All stars"], ["world1", "Sugarnova"], ["world2", "Fructara"], ["week", "This week"]].map(([id, label]) => `<button type="button" data-action="board-scope" data-scope="${id}" class="${S.boardScope === id ? "active" : ""}">${label}</button>`).join("")}
-    </div>
-    ${offlineNote}
-    <div class="score-row"><span></span><span>Name</span><span>${starLabel}</span></div>
-    ${rows.length ? rows.map((row, index) => `<div class="score-row"><b>${index + 1}</b><span><strong>${esc(row.name)}</strong><br><small>${esc(row.rank)}</small></span><span>${row.stars} \u2605<br>${row.gems} gems</span></div>`).join("") : `<p>No scores in this list yet. Win a level and your name will land here.</p>`}
-  </section>${dock("board")}`;
+      <h1>Star Board</h1>
+      <p>Names, ranks, stars, and gems only.</p>
+      <div class="mode-switch">
+        <button type="button" data-action="board-tab" data-tab="device" class="${S.boardTab === "device" ? "active" : ""}">This device</button>
+        <button type="button" data-action="board-tab" data-tab="online" class="${S.boardTab === "online" ? "active" : ""}">Everyone</button>
+      </div>
+      <div class="filters">
+        ${[["all", "All stars"], ["world1", "Sugarnova"], ["world2", "Fructara"], ["week", "This week"]].map(([id, label]) => `<button type="button" data-action="board-scope" data-scope="${id}" class="${S.boardScope === id ? "active" : ""}">${label}</button>`).join("")}
+      </div>
+      ${offlineNote}
+      <div class="score-row"><span></span><span>Name</span><span>${starLabel}</span></div>
+      ${rows.length ? rows.map((row, index) => `<div class="score-row"><b>${index + 1}</b><span><strong>${esc(row.name)}</strong><br><small>${esc(row.rank)}</small></span><span>${row.stars} ★<br>${row.gems} gems</span></div>`).join("") : `<p>No scores in this list yet. Win a level and your name will land here.</p>`}
+    </section>${dock("board")}`;
   }
+
   function reviewHTML() {
     if (!S.review) {
       const groups = [1, 2].map((term) => {
         const skills = SKILLS.filter((skill) => skill.term === term);
-        return `<h2>${term === 1 ? "Term 1 \xB7 Sugarnova" : "Term 2 \xB7 Fructara"}</h2>` + skills.map((skill) => {
+        return `<h2>${term === 1 ? "Term 1 · Sugarnova" : "Term 2 · Fructara"}</h2>` + skills.map((skill) => {
           const pct = mastery(S.profile, skill.id);
           const tries = S.profile.skills[skill.id]?.tries || 0;
           return `<button class="topic" type="button" data-action="practice" data-skill="${skill.id}"><strong>${esc(skill.name)}</strong><span>${tries ? `${pct}%` : "New"}</span><span class="bar"><span style="width:${pct}%"></span></span><small>${esc(skill.lesson)}</small></button>`;
@@ -3556,49 +4031,55 @@ input[type="text"], input[type="password"], .draft {
       return `${topbar()}<section class="sheet" style="text-align:center"><h1>Quest complete</h1><p>${esc(S.profile.name)}, you got ${session.right} of ${session.queue.length}.</p><p>${esc(session.skill.name)} mastery: ${pct}%</p><div class="bar"><span style="width:${pct}%"></span></div><button class="btn pink wide" type="button" data-action="review">Pick another topic</button></section>${dock("review")}`;
     }
     const q = session.queue[session.index];
-    return `${topbar()}<section class="sheet"><p>${esc(session.skill.name)} \xB7 ${session.index + 1} of ${session.queue.length} \xB7 mastery ${mastery(S.profile, session.skill.id)}%</p>
-    ${questionInner(q, session.phase === "explain")}
-  </section>${dock("review")}`;
+    return `${topbar()}<section class="sheet"><p>${esc(session.skill.name)} · ${session.index + 1} of ${session.queue.length} · mastery ${mastery(S.profile, session.skill.id)}%</p>
+      ${questionInner(q, session.phase === "explain")}
+    </section>${dock("review")}`;
   }
+
   function helpHTML() {
     return `${topbar()}<section class="sheet"><h1>How to play</h1>
-    <button class="btn gold wide" type="button" data-action="watch-story">Watch story</button>
-    <p>Swipe three matching candies. Clear the score before your moves run out.</p>
-    <p>A locked power-up shows up at random. Solve the math to use it. A wrong answer or a timeout pops the power-up, then shows the right answer.</p>
-    <p>Easy questions give about 20 seconds, medium about 40, and hard multi-step questions about 75.</p>
-    <p>Passed levels pay gems and sometimes a new chibi item. Gems buy more looks.</p>
-    <button class="btn purple wide" type="button" data-action="planets">Back to the planets</button>
-  </section>${dock("map")}`;
+      <p>Each planet has a kingdom for every topic. Each kingdom has 10 levels. Finish them all to open the next kingdom. Finish every Sugarnova kingdom to open Fructara.</p>
+      <p>Swipe three matching candies. Clear the score before your moves run out.</p>
+      <p>A locked power-up shows up at random. Solve the math to use it. A wrong answer or a timeout pops the power-up, then shows the right answer.</p>
+      <p>Easy questions give about 20 seconds, medium about 40, and hard multi-step questions about 75.</p>
+      <p>Passed kingdoms pay gems and sometimes a new outfit. Gems buy more looks.</p>
+      <button class="btn gold wide" type="button" data-action="watch-story">Watch story</button>
+      <button class="btn purple wide" type="button" data-action="planets">Back to the planets</button>
+    </section>${dock("map")}`;
   }
+
   function certHTML() {
     const profile = S.profile;
     const challengeStart = profile.challenge.start;
     const challenge = challengeView(profile);
     if (profile.challenge.start !== challengeStart) save();
     const ready = challenge.done || profile.badges.includes("gem-certificate");
-    return `${topbar()}<section class="sheet">${ready ? `<article class="cert"><p>Candy Galaxy</p><h1>Gem Challenge Certificate</h1><p>This certifies that</p><h2>${esc(profile.name)}</h2><p>rank ${esc(rankOf(profile).name)}, contributed ${challenge.earned.toLocaleString("en-US")} gems toward the ${challenge.goal.toLocaleString("en-US")} gem challenge.</p></article>` : `<h1>Certificate</h1><p>${esc(profile.name)}, the certificate unlocks at ${challenge.goal.toLocaleString("en-US")} gems in one challenge. You have contributed ${challenge.earned}.</p>`}<button class="btn purple wide" type="button" data-action="planets">Back to the planets</button></section>${dock("map")}`;
+    return `${topbar()}<section class="sheet">${ready ? `<article class="cert"><p>Candy Galaxy</p><h1>Gem Challenge Certificate</h1><p>This certifies that</p><h2>${esc(profile.name)}</h2><p>rank ${esc(rankOf(profile).name)}, explored Sugarnova and Fructara, and contributed ${challenge.earned.toLocaleString("en-US")} gems toward the ${challenge.goal.toLocaleString("en-US")} gem challenge.</p></article>` : `<h1>Certificate</h1><p>${esc(profile.name)}, the certificate unlocks at ${challenge.goal.toLocaleString("en-US")} gems in one challenge. You have contributed ${challenge.earned}.</p>`}<button class="btn gold wide" type="button" data-action="watch-story">Watch story</button><button class="btn purple wide" type="button" data-action="planets">Back to the planets</button></section>${dock("planets")}`;
   }
+
   function questionInner(q, explained, auto = false) {
     const figure = figureSVG(q.spec);
     const choices = S.question?.choices || S.review?.choices || [];
     const colors = ["pink", "blue", "green", "purple"];
-    const choiceHTML = q.type === "mc" ? `<div class="choices">${choices.map((choice, index) => {
-      const shown = displayChoice(q, choice);
-      let mark = "";
-      if (explained && choice === q.answer) mark = "correct";
-      if (explained && S.review && choice === S.review.picked && choice !== q.answer) mark = "wrong";
-      if (explained && S.question && choice === S.question.picked && choice !== q.answer) mark = "wrong";
-      return `<button class="choice ${colors[index % 4]} ${shown.length > 28 ? "long" : ""} ${mark}" type="button" data-choice="${index}" ${explained ? "disabled" : ""}>${esc(shown)}</button>`;
-    }).join("")}</div>` : `<div class="draft" aria-live="polite">${esc((S.question || S.review).draft || "") || " "}</div>
-      <div class="pad">${["1", "2", "3", "4", "5", "6", "7", "8", "9", q.answerFormat === "fraction" ? "/" : "C", "0", "\u232B"].map((key) => `<button class="btn ${"blue"}" type="button" data-key="${key === "\u232B" ? "back" : key === "C" ? "clear" : key}" ${explained ? "disabled" : ""}>${key}</button>`).join("")}</div>
-      ${q.answerFormat === "fraction" ? `<button class="btn gold wide" type="button" data-key="space" ${explained ? "disabled" : ""}>space</button><p>Type a fraction like 3/4 or a mixed number like 1 3/4.</p>` : ""}
-      <button class="btn green wide" type="button" data-action="submit-number" ${explained ? "disabled" : ""}>Check</button>`;
+    const choiceHTML = q.type === "mc"
+      ? `<div class="choices">${choices.map((choice, index) => {
+        const shown = displayChoice(q, choice);
+        let mark = "";
+        if (explained && choice === q.answer) mark = "correct";
+        if (explained && S.review && choice === S.review.picked && choice !== q.answer) mark = "wrong";
+        if (explained && S.question && choice === S.question.picked && choice !== q.answer) mark = "wrong";
+        return `<button class="choice ${colors[index % 4]} ${shown.length > 28 ? "long" : ""} ${mark}" type="button" data-choice="${index}" ${explained ? "disabled" : ""}>${esc(shown)}</button>`;
+      }).join("")}</div>`
+      : `<div class="draft" aria-live="polite">${esc((S.question || S.review).draft || "") || " "}</div>
+        <div class="pad">${["1","2","3","4","5","6","7","8","9", q.answerFormat === "fraction" ? "/" : "C", "0", "⌫"].map((key) => `<button class="btn ${"blue"}" type="button" data-key="${key === "⌫" ? "back" : key === "C" ? "clear" : key}" ${explained ? "disabled" : ""}>${key}</button>`).join("")}</div>
+        ${q.answerFormat === "fraction" ? `<button class="btn gold wide" type="button" data-key="space" ${explained ? "disabled" : ""}>space</button><p>Type a fraction like 3/4 or a mixed number like 1 3/4.</p>` : ""}
+        <button class="btn green wide" type="button" data-action="submit-number" ${explained ? "disabled" : ""}>Check</button>`;
     const picked = S.question?.picked ?? S.review?.picked;
     const right = explained && picked != null && canonAnswer(q, picked) === q.answer;
     const lead = right ? "Correct!" : S.review ? "Not quite." : "The power-up fizzled.";
     const explain = explained ? `<div class="explain"><strong>${lead} Answer: ${esc(displayChoice(q, q.answer))}</strong><p>${esc(q.explain)}</p>${auto ? "" : `<button class="btn purple wide" type="button" data-action="next-explain">Continue</button>`}</div>` : `<button class="btn gold tiny" type="button" data-action="show-me">Show me</button>`;
-    const seconds = Math.max(0, Math.ceil(((S.question || S.review)?.left || 0) / 1e3));
-    const total = (S.question || S.review)?.total || TIME_LIMIT[q.difficulty] * 1e3;
+    const seconds = Math.max(0, Math.ceil(((S.question || S.review)?.left || 0) / 1000));
+    const total = (S.question || S.review)?.total || TIME_LIMIT[q.difficulty] * 1000;
     const left = (S.question || S.review)?.left ?? total;
     const circ = 201;
     const offset = circ * (1 - Math.max(0, left) / total);
@@ -3606,25 +4087,27 @@ input[type="text"], input[type="password"], .draft {
     const danger = left / total < 0.2 ? "danger" : "";
     return `${figure}<div class="q-row"><div><p class="prompt">${esc(q.prompt)}</p></div><div class="timer ${warn} ${danger}"><svg viewBox="0 0 80 80"><circle class="track" cx="40" cy="40" r="32"/><circle class="prog" cx="40" cy="40" r="32" stroke-dasharray="${circ}" stroke-dashoffset="${offset}"/></svg><b>${seconds}s</b></div></div>${choiceHTML}${explain}`;
   }
+
   function levelHTML() {
     const level = S.run.level;
-    const world = worldById(level.world);
+    const kingdom = kingdomById(level.kingdom);
     const picture = spriteURL(sceneFile(S.profile.avatar.background, level.world));
     return `<section class="level-screen candy-stage" style="background-image:url('${picture}')"><div class="scene-wash"></div>
-    <header class="level-top">${playerChip(S.profile)}<div class="ribbon level-title">${esc(world.name)} - Level ${level.n}</div><span class="gem-count">${gemSVG(22)} <b data-gems>${S.profile.gems}</b></span>${soundButton()}</header>
-    <div class="hud"><div class="moves-pill">MOVES LEFT<b data-moves>${S.run.state.movesLeft}</b></div><div class="goal-pill"><small>${esc(level.goal.label)}</small><div class="bar"><span data-goal-bar></span></div><b data-goal></b></div></div>
-    <p style="text-align:center;margin:4px 0;font-weight:700">${esc(level.name)} \xB7 ${esc(level.blurb)}</p>
-    <div class="board-wrap"><div class="board"></div></div>
-    <div id="qcard"></div>
-    <div class="float-actions"><button class="round-btn back" type="button" data-action="leave" aria-label="Back to map">\u2190</button><button class="btn gold tiny" type="button" data-action="hint">Hint</button></div>
-  </section>`;
+      <header class="level-top">${playerChip(S.profile)}<div class="ribbon level-title">${esc(kingdom.name)} - Level ${level.n}</div><span class="gem-count">${gemSVG(22)} <b data-gems>${S.profile.gems}</b></span>${soundButton()}</header>
+      <div class="hud"><div class="moves-pill">MOVES LEFT<b data-moves>${S.run.state.movesLeft}</b></div><div class="goal-pill"><small>${esc(level.goal.label)}</small><div class="bar"><span data-goal-bar></span></div><b data-goal></b></div></div>
+      <p style="text-align:center;margin:4px 0;font-weight:700">${esc(level.name)} · ${esc(level.blurb)}</p>
+      <div class="board-wrap"><div class="board"></div></div>
+      <div id="qcard"></div>
+      <div class="float-actions"><button class="round-btn back" type="button" data-action="leave" aria-label="Back to map">←</button><button class="btn gold tiny" type="button" data-action="hint">Hint</button></div>
+    </section>`;
   }
+
   function render() {
     stopTimer();
     const toastEl = document.getElementById("toast");
     if (toastEl) toastEl.hidden = true;
     const root = document.getElementById("app");
-    const screens = { login: loginHTML, greet: greetHTML, story: storyHTML, planets: planetsHTML, map: mapHTML, shop: shopHTML, profile: profileHTML, board: boardHTML, review: reviewHTML, help: helpHTML, cert: certHTML };
+    const screens = { login: loginHTML, greet: greetHTML, story: storyHTML, tale: taleHTML, planets: planetsHTML, kingdoms: kingdomsHTML, map: mapHTML, shop: shopHTML, profile: profileHTML, board: boardHTML, review: reviewHTML, help: helpHTML, cert: certHTML };
     if (S.screen === "level") {
       root.innerHTML = `<div class="sky playing">${levelHTML()}</div>`;
       requestAnimationFrame(() => {
@@ -3639,20 +4122,22 @@ input[type="text"], input[type="password"], .draft {
     if (S.screen === "review" && S.review && S.review.phase === "ask") startTimer(() => answerReview(null));
     if (S.screen === "board" && S.boardTab === "online" && leaderboard.mode === "supabase" && !S.boardRows.length && !S.boardNote) loadOnline();
   }
+
   function updateHUD() {
     if (!S.run) return;
     const state = S.run.state;
     const level = S.run.level;
     const moves = document.querySelector("[data-moves]");
     const goal = document.querySelector("[data-goal]");
-    const bar2 = document.querySelector("[data-goal-bar]");
+    const bar = document.querySelector("[data-goal-bar]");
     if (!moves) return;
     moves.textContent = state.movesLeft;
     if (level.goal.type === "clear") goal.textContent = `${state.goal.have} / ${state.goal.target}`;
     else goal.textContent = `${state.score.toLocaleString("en-US")} / ${level.goal.target.toLocaleString("en-US")}`;
     const pct = level.goal.type === "clear" ? state.goal.have / state.goal.target : Math.min(1, state.score / level.goal.target);
-    bar2.style.width = `${Math.round(pct * 100)}%`;
+    bar.style.width = `${Math.round(pct * 100)}%`;
   }
+
   function syncBoard(grid, instant = false) {
     const board = document.querySelector(".board");
     if (!board) return;
@@ -3665,7 +4150,7 @@ input[type="text"], input[type="password"], .draft {
     S.syncTries = 0;
     board.classList.toggle("instant", instant);
     const existing = new Map([...board.querySelectorAll(".tile")].map((el) => [el.dataset.id, el]));
-    const seen = /* @__PURE__ */ new Set();
+    const seen = new Set();
     for (let r = 0; r < 8; r++) {
       for (let c = 0; c < 8; c++) {
         const cell = grid[r][c];
@@ -3683,9 +4168,7 @@ input[type="text"], input[type="password"], .draft {
           el.style.height = `${size}px`;
           board.appendChild(el);
           el.style.transform = instant ? transform : `translate(${c * size}px, ${(r - 8) * size}px)`;
-          if (!instant) requestAnimationFrame(() => {
-            el.style.transform = transform;
-          });
+          if (!instant) requestAnimationFrame(() => { el.style.transform = transform; });
         } else {
           el.style.width = `${size}px`;
           el.style.height = `${size}px`;
@@ -3709,6 +4192,7 @@ input[type="text"], input[type="password"], .draft {
     if (instant) requestAnimationFrame(() => board.classList.remove("instant"));
     placeLock();
   }
+
   function placeLock() {
     const board = document.querySelector(".board");
     if (!board || !S.run) return;
@@ -3730,12 +4214,14 @@ input[type="text"], input[type="password"], .draft {
     badge.style.transform = `translate(${pos.c * size}px, ${pos.r * size}px)`;
     badge.innerHTML = `<div class="power-glow">${powerArt(S.run.lock.power)}<svg viewBox="0 0 32 32" width="42%" height="42%"><rect x="7" y="14" width="18" height="13" rx="3" fill="#5a3874"/><path d="M11 14v-3a5 5 0 0 1 10 0v3" fill="none" stroke="#ffd45a" stroke-width="2.4"/><circle cx="16" cy="20" r="1.6" fill="#ffd45a"/></svg></div>`;
   }
+
   function findCell(id) {
     const grid = S.run?.state.grid;
     if (!grid) return null;
     for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) if (grid[r][c].id === id) return { r, c, cell: grid[r][c] };
     return null;
   }
+
   function keepLock() {
     if (!S.run?.lock) return;
     if (!findCell(S.run.lock.cellId)) {
@@ -3743,6 +4229,7 @@ input[type="text"], input[type="password"], .draft {
       S.run.lock.cellId = cells[Math.floor(Math.random() * cells.length)].id;
     }
   }
+
   async function playResult(result) {
     S.busy = true;
     if (result.swappedGrid) {
@@ -3765,6 +4252,7 @@ input[type="text"], input[type="password"], .draft {
     if (result.state.status === "lost") return showLose();
     maybeSpawn();
   }
+
   async function onSwap(r1, c1, r2, c2) {
     if (!S.run || S.busy || S.question || S.modal) return;
     if (r2 < 0 || c2 < 0 || r2 > 7 || c2 > 7) return;
@@ -3778,6 +4266,7 @@ input[type="text"], input[type="password"], .draft {
     S.run.movesUsed = (S.run.movesUsed || 0) + 1;
     await playResult(result);
   }
+
   function selectTile(r, c) {
     if (!S.run || S.busy || S.question) return;
     const cell = S.run.state.grid[r][c];
@@ -3800,6 +4289,7 @@ input[type="text"], input[type="password"], .draft {
     audio.tap();
     syncBoard(S.run.state.grid, true);
   }
+
   function maybeSpawn() {
     if (!S.run || S.run.lock || S.run.movesUsed < 2 || S.run.state.status !== "playing" || S.run.state.movesLeft < 3) return;
     if (Math.random() > 0.45) return;
@@ -3810,6 +4300,7 @@ input[type="text"], input[type="password"], .draft {
     placeLock();
     toast(`A locked ${POWER_LABEL[power].toLowerCase()} appeared. Tap it!`);
   }
+
   function shuffle(list) {
     const copy = [...list];
     for (let i = copy.length - 1; i > 0; i--) {
@@ -3818,19 +4309,21 @@ input[type="text"], input[type="password"], .draft {
     }
     return copy;
   }
+
   function openQuestion(forced, options = {}) {
     if (!S.run || S.question) return;
     const pool = questionsFor(S.run.level.skills, S.run.level.difficulties);
-    const fresh = pool.filter((q2) => !S.run.used.has(q2.id));
+    const fresh = pool.filter((q) => !S.run.used.has(q.id));
     const allowed = forced && S.run.level.skills.includes(forced.skill) ? forced : null;
     const source = fresh.length ? fresh : pool;
     const q = allowed || source[Math.floor(Math.random() * source.length)];
     S.run.used.add(q.id);
-    const choices = options.order === "given" ? [...q.choices || []] : shuffle(q.choices || []);
-    S.question = { q, power: S.run.lock?.power || "bomb", total: TIME_LIMIT[q.difficulty] * 1e3, left: TIME_LIMIT[q.difficulty] * 1e3, choices, draft: "", done: false, picked: null };
+    const choices = options.order === "given" ? [...(q.choices || [])] : shuffle(q.choices || []);
+    S.question = { q, power: S.run.lock?.power || "bomb", total: TIME_LIMIT[q.difficulty] * 1000, left: TIME_LIMIT[q.difficulty] * 1000, choices, draft: "", done: false, picked: null };
     paintQuestion(false);
     startTimer(() => resolvePlay(null));
   }
+
   function paintQuestion(mode) {
     const host = document.getElementById("qcard");
     if (!host || !S.question) return;
@@ -3841,9 +4334,10 @@ input[type="text"], input[type="password"], .draft {
     host.innerHTML = `<h3>Solve to unlock the ${power}!</h3>${questionInner(S.question.q, explained, mode === "correct")}`;
     if (S.run) requestAnimationFrame(() => S.run && syncBoard(S.run.state.grid, true));
   }
+
   function startTimer(onDone) {
     stopTimer();
-    const bucket = () => S.question ? S.question : S.review;
+    const bucket = () => (S.question ? S.question : S.review);
     S.timer = setInterval(() => {
       const item = bucket();
       if (!item || item.phase === "explain" || item.done) return stopTimer();
@@ -3856,13 +4350,14 @@ input[type="text"], input[type="password"], .draft {
         const prog = timer.querySelector(".prog");
         if (prog) prog.setAttribute("stroke-dashoffset", String(offset));
         const label = timer.querySelector("b");
-        if (label) label.textContent = `${Math.max(0, Math.ceil(item.left / 1e3))}s`;
+        if (label) label.textContent = `${Math.max(0, Math.ceil(item.left / 1000))}s`;
         timer.classList.toggle("warn", item.left / total < 0.45);
         timer.classList.toggle("danger", item.left / total < 0.2);
       }
       if (item.left <= 0) onDone();
     }, 100);
   }
+
   function canonAnswer(q, raw) {
     let text = String(raw || "").trim().toLowerCase().replace(/,/g, "");
     if (q.answerFormat === "integer") {
@@ -3872,6 +4367,7 @@ input[type="text"], input[type="password"], .draft {
     if (q.answerFormat === "fraction") return text.replace(/\s*\/\s*/g, "/").replace(/\s+/g, " ").trim();
     return text;
   }
+
   function resolvePlay(raw) {
     if (!S.question || S.question.done) return;
     S.question.done = true;
@@ -3899,6 +4395,7 @@ input[type="text"], input[type="password"], .draft {
     audio.bad();
     paintQuestion("wrong");
   }
+
   async function activate(power) {
     if (!S.run) return;
     const state = S.run.state;
@@ -3921,6 +4418,7 @@ input[type="text"], input[type="password"], .draft {
     const ids = cellsInBurst(state, pos.r, pos.c, power);
     await playResult(clearCells(state, ids));
   }
+
   function closeWrongPower() {
     S.question = null;
     if (S.run) {
@@ -3933,7 +4431,9 @@ input[type="text"], input[type="password"], .draft {
     if (S.run) requestAnimationFrame(() => S.run && syncBoard(S.run.state.grid, true));
     toast("The power-up fizzled.");
   }
+
   function onWin() {
+    overlay("");
     audio.win();
     const level = S.run.level;
     const stars = starsFor(level, S.run.state);
@@ -3946,25 +4446,52 @@ input[type="text"], input[type="password"], .draft {
     submitBoard();
     render();
   }
+
   function showLose() {
     audio.lose();
     const level = S.run.level;
     overlay(`<div class="modal-back"><div class="modal"><h2>Out of moves</h2><p>${esc(S.profile.name)}, ${esc(level.name)} is still waiting. Your score was ${S.run.state.score.toLocaleString("en-US")}.</p><button class="btn pink wide" type="button" data-action="retry">Try again</button><button class="btn purple wide" type="button" data-action="give-up">Back to map</button></div></div>`);
   }
+
+  function goNextLevel() {
+    const level = S.celebrate?.level;
+    if (!level?.id) return go("kingdoms");
+    const following = nextLevel(level);
+    if (following) return startLevel(following.id);
+    const kingdom = kingdomById(level.kingdom);
+    const next = kingdom && nextKingdom(kingdom);
+    if (!next) return go("kingdoms");
+    S.kingdom = next.id;
+    S.world = next.world;
+    openTale("kingdom");
+  }
+
   function startLevel(id) {
     const level = LEVELS.find((item) => item.id === id);
     if (!level) return;
-    const levels = levelsIn(level.world);
+    const planet = worldById(level.world);
+    if (planet?.locked) {
+      toast("Coming soon.");
+      return;
+    }
+    if (!planetOpen(S.profile, level.world)) {
+      toast("Finish every Sugarnova kingdom to open Fructara.");
+      return;
+    }
+    const kingdom = kingdomById(level.kingdom);
+    if (!kingdomOpen(S.profile, kingdom)) {
+      toast("Finish all 10 levels in the previous kingdom.");
+      return;
+    }
+    const levels = levelsInKingdom(level.kingdom);
     const previous = levels.find((item) => item.n === level.n - 1);
     if (previous && !(S.profile.levels[previous.id]?.stars > 0)) {
       toast("Clear the earlier level first.");
       return;
     }
-    if (level.world === 2 && worldStars(S.profile, 1) < 8) {
-      toast("Earn 8 stars on Sugarnova to open Fructara.");
-      return;
-    }
-    S.run = { level, state: createState(level, Date.now() + level.n * 97 >>> 0), used: /* @__PURE__ */ new Set(), lock: null, movesUsed: 0 };
+    S.kingdom = level.kingdom;
+    S.world = level.world;
+    S.run = { level, state: createState(level, (Date.now() + level.n * 97) >>> 0), used: new Set(), lock: null, movesUsed: 0 };
     S.question = null;
     S.selected = null;
     S.celebrate = null;
@@ -3972,14 +4499,16 @@ input[type="text"], input[type="password"], .draft {
     overlay("");
     render();
   }
+
   function startReview(skillId) {
     const skill = SKILLS.find((item) => item.id === skillId);
     const pool = QUESTIONS.filter((q) => q.skill === skillId);
     const queue = shuffle(pool).slice(0, 8);
-    S.review = { skill, queue, index: 0, phase: "ask", right: 0, choices: shuffle(queue[0].choices || []), draft: "", left: TIME_LIMIT[queue[0].difficulty] * 1e3, total: TIME_LIMIT[queue[0].difficulty] * 1e3, picked: null };
+    S.review = { skill, queue, index: 0, phase: "ask", right: 0, choices: shuffle(queue[0].choices || []), draft: "", left: TIME_LIMIT[queue[0].difficulty] * 1000, total: TIME_LIMIT[queue[0].difficulty] * 1000, picked: null };
     S.screen = "review";
     render();
   }
+
   function answerReview(raw) {
     const session = S.review;
     if (!session || session.phase !== "ask") return;
@@ -3997,11 +4526,13 @@ input[type="text"], input[type="password"], .draft {
     else audio.bad();
     render();
   }
+
   function addReviewGem() {
     S.profile.gems += 1;
     S.profile.challenge.earned += 1;
     if (S.profile.challenge.earned >= S.profile.challenge.goal) S.profile.challenge.done = true;
   }
+
   function nextReview() {
     const session = S.review;
     if (session.index + 1 >= session.queue.length) {
@@ -4017,16 +4548,17 @@ input[type="text"], input[type="password"], .draft {
     session.choices = shuffle(q.choices || []);
     session.draft = "";
     session.picked = null;
-    session.total = TIME_LIMIT[q.difficulty] * 1e3;
+    session.total = TIME_LIMIT[q.difficulty] * 1000;
     session.left = session.total;
     render();
   }
+
   async function loadOnline() {
-    S.boardNote = "Loading the world board\u2026";
+    S.boardNote = "Loading the world board…";
     try {
       const result = await leaderboard.list(S.boardScope);
       S.boardRows = result.rows || [];
-      S.boardNote = result.ok ? "" : result.error || "Showing this device instead.";
+      S.boardNote = result.ok ? "" : (result.error || "Showing this device instead.");
       if (!result.ok) S.boardTab = "device";
     } catch (error) {
       S.boardNote = "The world board did not answer. Showing this device.";
@@ -4034,7 +4566,9 @@ input[type="text"], input[type="password"], .draft {
     }
     if (S.screen === "board") render();
   }
+
   var boardChain = Promise.resolve();
+
   function submitBoard() {
     const profile = S.profile;
     if (!profile || leaderboard.mode !== "supabase") return boardChain;
@@ -4047,6 +4581,7 @@ input[type="text"], input[type="password"], .draft {
     });
     return boardChain;
   }
+
   function typeKey(key) {
     const bucket = S.question || (S.review && S.review.phase === "ask" ? S.review : null);
     if (!bucket || bucket.done) return;
@@ -4057,6 +4592,7 @@ input[type="text"], input[type="password"], .draft {
     const draft = document.querySelector(".draft");
     if (draft) draft.textContent = bucket.draft || " ";
   }
+
   function go(screen) {
     if (screen === "shop") S.profile.freshItem = null;
     S.screen = screen;
@@ -4066,6 +4602,7 @@ input[type="text"], input[type="password"], .draft {
     save();
     render();
   }
+
   function onClick(event) {
     const tile = event.target.closest(".tile");
     if (tile) return;
@@ -4115,11 +4652,46 @@ input[type="text"], input[type="password"], .draft {
         toast("Coming soon.");
         return;
       }
-      if (world.id === 2 && worldStars(S.profile, 1) < 8) {
-        toast("Earn 8 stars on Sugarnova to open Fructara.");
+      if (!planetOpen(S.profile, world.id)) {
+        toast("Finish every Sugarnova kingdom to open Fructara.");
         return;
       }
       S.world = world.id;
+      S.kingdom = kingdomsIn(world.id)[0].id;
+      if (!S.profile.seenPlanets[world.id]) openTale("planet");
+      else go("kingdoms");
+    } else if (action === "kingdoms") go("kingdoms");
+    else if (action === "pick-kingdom") {
+      const kingdom = kingdomById(button.dataset.id);
+      if (!kingdom || !kingdomOpen(S.profile, kingdom)) {
+        toast("Finish all 10 levels in the previous kingdom.");
+        return;
+      }
+      S.kingdom = kingdom.id;
+      S.world = kingdom.world;
+      if (!S.profile.seenKingdoms[kingdom.id]) openTale("kingdom");
+      else go("map");
+    } else if (action === "planet-story") openTale("planet", "kingdoms");
+    else if (action === "kingdom-story") openTale("kingdom", "map");
+    else if (action === "tale-skip") finishTale();
+    else if (action === "tale-next") {
+      const slides = taleSlides();
+      const slide = slides[S.tale?.step || 0];
+      if (slide?.start || (S.tale?.step || 0) >= slides.length - 1) finishTale();
+      else {
+        S.tale.step += 1;
+        render();
+      }
+    } else if (action === "next-level") goNextLevel();
+    else if (action === "replay") {
+      const id = S.celebrate?.level?.id;
+      if (id) startLevel(id);
+    } else if (action === "kingdom-map") {
+      const level = S.celebrate?.level;
+      if (level?.kingdom) {
+        S.kingdom = level.kingdom;
+        S.world = level.world;
+      }
       go("map");
     }
     else if (action === "shop") go("shop");
@@ -4144,8 +4716,12 @@ input[type="text"], input[type="password"], .draft {
       render();
     } else if (action === "world") {
       const world = Number(button.dataset.world);
-      if (world === 2 && worldStars(S.profile, 1) < 8) {
-        toast("Earn 8 stars on Sugarnova to open Fructara.");
+      if (world === 3) {
+        toast("Coming soon.");
+        return;
+      }
+      if (world === 2 && !planetOpen(S.profile, 2)) {
+        toast("Finish every Sugarnova kingdom to open Fructara.");
         return;
       }
       S.world = world;
@@ -4206,11 +4782,13 @@ input[type="text"], input[type="password"], .draft {
     } else if (action === "practice") startReview(button.dataset.skill);
     else if (action === "close-tutorial") overlay("");
   }
+
   function onInput(event) {
     const field = event.target.closest("[data-bind]");
     if (!field) return;
     S[field.dataset.bind] = field.value;
   }
+
   function submitLogin() {
     const name = cleanName(S.draftName);
     if (!kindName(name)) {
@@ -4218,7 +4796,7 @@ input[type="text"], input[type="password"], .draft {
       render();
       return;
     }
-    const existing = Object.values(S.db.profiles).find((profile2) => profile2.name.toLowerCase() === name.toLowerCase());
+    const existing = Object.values(S.db.profiles).find((profile) => profile.name.toLowerCase() === name.toLowerCase());
     if (existing) {
       if (hashPin(S.draftPin, existing.id) !== existing.pinHash) {
         S.formError = "That PIN does not match. Try again.";
@@ -4237,6 +4815,7 @@ input[type="text"], input[type="password"], .draft {
     S.db.profiles[profile.id] = profile;
     enter(profile);
   }
+
   function switchPlayer() {
     S.draftName = "";
     S.draftPin = "";
@@ -4251,12 +4830,14 @@ input[type="text"], input[type="password"], .draft {
     save();
     render();
   }
+
   function rememberThisDevice() {
     if (S.db.persistAsked) return;
     S.db.persistAsked = true;
     const storage = navigator.storage;
     if (storage && typeof storage.persist === "function") storage.persist().catch(() => {});
   }
+
   function enter(profile) {
     S.profile = profile;
     S.db.currentId = profile.id;
@@ -4271,12 +4852,21 @@ input[type="text"], input[type="password"], .draft {
     render();
     submitBoard();
   }
+
+  function resumeSession() {
+    const profile = S.db.currentId && S.db.profiles[S.db.currentId];
+    if (!profile) return;
+    S.profile = profile;
+    S.screen = "planets";
+  }
+
   function boot() {
     const app = document.getElementById("app");
     document.addEventListener("click", onClick);
     app.addEventListener("input", onInput);
     app.addEventListener("pointerdown", (event) => {
       audio.unlock();
+      if (event.target.closest(".qcard, .modal, .modal-back")) return;
       const tile = event.target.closest(".tile");
       if (!tile || S.screen !== "level" || S.busy || S.question) return;
       S.pointer = { id: event.pointerId, x: event.clientX, y: event.clientY, r: Number(tile.dataset.r), c: Number(tile.dataset.c) };
@@ -4324,12 +4914,7 @@ input[type="text"], input[type="password"], .draft {
     resumeSession();
     render();
   }
-  function resumeSession() {
-    const profile = S.db.currentId && S.db.profiles[S.db.currentId];
-    if (!profile) return;
-    S.profile = profile;
-    S.screen = "planets";
-  }
+
   function shotAPI() {
     return {
       login(name = "Maya") {
@@ -4345,11 +4930,9 @@ input[type="text"], input[type="password"], .draft {
         if (screen !== "review") S.review = null;
         render();
       },
-      open(id = "nk-1") {
-        startLevel(id);
-      },
+      open(id = "k-angles-1") { startLevel(id); },
       ask() {
-        if (S.screen !== "level") startLevel("nk-1");
+        if (S.screen !== "level") startLevel("k-angles-1");
         S.run.lock = { cellId: S.run.state.grid[3][3].id, power: "bomb" };
         S.question = null;
         openQuestion();
@@ -4359,7 +4942,7 @@ input[type="text"], input[type="password"], .draft {
         resolvePlay("1");
       },
       win() {
-        if (S.screen !== "level") startLevel("nk-1");
+        if (S.screen !== "level") startLevel("k-angles-1");
         S.run.state.score = S.run.level.goal.target;
         S.run.state.movesLeft = 8;
         S.run.state.status = "won";
@@ -4386,18 +4969,17 @@ input[type="text"], input[type="password"], .draft {
         save();
         render();
       },
-      practice(skill = "addition") {
-        startReview(skill);
-      },
+      practice(skill = "addition") { startReview(skill); },
       async play() {
-        if (S.screen !== "level") startLevel("nk-1");
+        if (S.screen !== "level") startLevel("k-angles-1");
         const move = hint(S.run.state);
         if (!move) return 0;
         await onSwap(move.r1, move.c1, move.r2, move.c2);
         return S.run ? S.run.state.score : "over";
-      }
+      },
     };
   }
+
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
   else boot();
 })();
