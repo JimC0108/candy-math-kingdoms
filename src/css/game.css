@@ -660,22 +660,186 @@ input[type="text"], input[type="password"], .draft {
   white-space: nowrap;
   pointer-events: none;
 }
-.planet-grid { display: grid; gap: 12px; }
-.planet-card {
-  display: grid;
-  grid-template-columns: 96px 1fr;
-  gap: 10px;
-  align-items: center;
-  text-align: left;
-  border: 0;
-  border-radius: 22px;
-  background: white;
-  padding: 8px;
-  box-shadow: 0 6px 0 rgba(90,56,116,.12);
+.sky.galaxy-sky {
+  position: relative;
+  color: #f3e9ff;
+  background:
+    radial-gradient(ellipse at 18% 8%, #4b1d8c 0%, transparent 42%),
+    radial-gradient(ellipse at 88% 12%, #1c3d9a 0%, transparent 46%),
+    radial-gradient(ellipse at 70% 88%, #5a1878 0%, transparent 48%),
+    linear-gradient(180deg, #07041a 0%, #140833 38%, #1a0a40 72%, #0d1238 100%);
 }
-.planet-card img { width: 96px; height: 96px; object-fit: cover; border-radius: 18px; background: #102046; }
-.planet-card small { display: block; font-weight: 600; }
-.planet-card.locked { filter: grayscale(.35); }
+.sky.galaxy-sky::before,
+.sky.galaxy-sky::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image:
+    radial-gradient(1.2px 1.2px at 8% 12%, #fff 60%, transparent 70%),
+    radial-gradient(1.5px 1.5px at 18% 28%, #d8e7ff 60%, transparent 70%),
+    radial-gradient(1px 1px at 27% 8%, #fff 60%, transparent 70%),
+    radial-gradient(1.4px 1.4px at 36% 22%, #fff 60%, transparent 70%),
+    radial-gradient(1px 1px at 47% 14%, #c9b8ff 60%, transparent 70%),
+    radial-gradient(1.6px 1.6px at 58% 6%, #fff 60%, transparent 70%),
+    radial-gradient(1px 1px at 69% 18%, #fff 60%, transparent 70%),
+    radial-gradient(1.3px 1.3px at 81% 10%, #e8f0ff 60%, transparent 70%),
+    radial-gradient(1px 1px at 91% 24%, #fff 60%, transparent 70%),
+    radial-gradient(1.5px 1.5px at 12% 46%, #fff 60%, transparent 70%),
+    radial-gradient(1px 1px at 24% 58%, #cfe0ff 60%, transparent 70%),
+    radial-gradient(1.4px 1.4px at 39% 42%, #fff 60%, transparent 70%),
+    radial-gradient(1px 1px at 52% 52%, #fff 60%, transparent 70%),
+    radial-gradient(1.2px 1.2px at 66% 38%, #ddc9ff 60%, transparent 70%),
+    radial-gradient(1px 1px at 78% 48%, #fff 60%, transparent 70%),
+    radial-gradient(1.5px 1.5px at 89% 42%, #fff 60%, transparent 70%),
+    radial-gradient(1px 1px at 6% 72%, #fff 60%, transparent 70%),
+    radial-gradient(1.3px 1.3px at 19% 84%, #fff 60%, transparent 70%),
+    radial-gradient(1px 1px at 33% 70%, #c9d8ff 60%, transparent 70%),
+    radial-gradient(1.4px 1.4px at 48% 80%, #fff 60%, transparent 70%),
+    radial-gradient(1px 1px at 63% 68%, #fff 60%, transparent 70%),
+    radial-gradient(1.2px 1.2px at 76% 86%, #e4d4ff 60%, transparent 70%),
+    radial-gradient(1px 1px at 88% 74%, #fff 60%, transparent 70%),
+    radial-gradient(1.6px 1.6px at 95% 90%, #fff 60%, transparent 70%);
+  animation: twinkle 3.2s ease-in-out infinite alternate;
+}
+.sky.galaxy-sky::after {
+  background-image:
+    radial-gradient(1px 1px at 14% 18%, #fff 60%, transparent 70%),
+    radial-gradient(1.5px 1.5px at 32% 34%, #fff 60%, transparent 70%),
+    radial-gradient(1px 1px at 54% 20%, #d0e4ff 60%, transparent 70%),
+    radial-gradient(1.3px 1.3px at 73% 30%, #fff 60%, transparent 70%),
+    radial-gradient(1px 1px at 86% 16%, #fff 60%, transparent 70%),
+    radial-gradient(1.4px 1.4px at 10% 62%, #fff 60%, transparent 70%),
+    radial-gradient(1px 1px at 44% 64%, #e6d8ff 60%, transparent 70%),
+    radial-gradient(1.5px 1.5px at 62% 56%, #fff 60%, transparent 70%),
+    radial-gradient(1px 1px at 84% 62%, #fff 60%, transparent 70%),
+    radial-gradient(1.2px 1.2px at 28% 90%, #fff 60%, transparent 70%),
+    radial-gradient(1px 1px at 70% 92%, #fff 60%, transparent 70%);
+  opacity: .55;
+  animation-duration: 4.4s;
+  animation-direction: alternate-reverse;
+}
+.sky.galaxy-sky > * { position: relative; z-index: 1; }
+.galaxy {
+  max-width: 560px;
+  margin: 0 auto;
+  text-align: center;
+  color: #f6edff;
+}
+.planet-knockout { position: absolute; width: 0; height: 0; overflow: hidden; }
+.galaxy h1 {
+  margin: 4px 0 6px;
+  font-size: 32px;
+  color: #fff;
+  text-shadow: 0 0 18px rgba(180, 140, 255, .7);
+}
+.galaxy > p { margin: 0 0 14px; font-weight: 600; opacity: .92; }
+.planet-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 6px;
+  align-items: start;
+  justify-items: center;
+}
+.planet-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(46vw, 200px);
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: #f6edff;
+  transition: opacity .85s ease, transform 1s ease;
+}
+.planet-card:nth-child(1) { justify-self: end; }
+.planet-card:nth-child(2) { justify-self: start; margin-top: 28px; }
+.planet-card:nth-child(3) { grid-column: 1 / -1; margin-top: 4px; }
+.planet-orb {
+  position: relative;
+  width: min(42vw, 168px);
+  height: min(42vw, 168px);
+  background: transparent;
+  animation: planet-bob 4.4s ease-in-out infinite;
+}
+.planet-orb::after {
+  content: "";
+  position: absolute;
+  inset: 18%;
+  border-radius: 50%;
+  box-shadow: 0 0 28px 12px rgba(200, 170, 255, .5);
+  pointer-events: none;
+  z-index: 0;
+  animation: planet-glow 3.8s ease-in-out infinite;
+}
+.planet-card:nth-child(2) .planet-orb { animation-delay: -1.5s; }
+.planet-card:nth-child(2) .planet-orb::after { animation-delay: -.7s; }
+.planet-card:nth-child(3) .planet-orb { animation-delay: -2.8s; }
+.planet-card:nth-child(3) .planet-orb::after { animation-delay: -1.9s; }
+.planet-card img {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: transparent;
+  display: block;
+  filter: url(#planet-knockout);
+}
+.planet-card strong, .planet-card small { display: block; }
+.planet-card strong {
+  margin-top: 6px;
+  font-size: 18px;
+  text-shadow: 0 1px 6px rgba(8, 4, 24, .7);
+}
+.planet-card small {
+  font-weight: 600;
+  font-size: 13px;
+  opacity: .9;
+  line-height: 1.2;
+}
+.planet-card.locked .planet-orb { animation: none; }
+.planet-card.locked .planet-orb::after { animation: none; opacity: .2; }
+.planet-card.locked .planet-orb::before {
+  content: "";
+  position: absolute;
+  inset: 8%;
+  border-radius: 50%;
+  background: rgba(8, 6, 28, .42);
+  z-index: 2;
+  pointer-events: none;
+}
+.planet-grid.zooming .planet-card:not(.zooming-in) { opacity: 0; pointer-events: none; }
+.planet-grid.zooming .planet-orb { animation: none; }
+.planet-card.zooming-in { z-index: 6; }
+@keyframes planet-bob {
+  0%, 100% { transform: translateY(0) rotate(-3deg); }
+  50% { transform: translateY(-10px) rotate(3deg); }
+}
+@keyframes planet-glow {
+  0%, 100% { opacity: .45; }
+  50% { opacity: 1; }
+}
+@keyframes twinkle {
+  from { opacity: .7; }
+  to { opacity: 1; }
+}
+@media (max-width: 420px) {
+  .planet-card:nth-child(1) { justify-self: start; margin-left: 2%; }
+  .planet-card:nth-child(2) { justify-self: end; margin-right: 2%; margin-top: 36px; }
+  .planet-card:nth-child(3) { justify-self: start; margin-left: 14%; margin-top: 8px; }
+}
+.sky.kingdoms-sky {
+  background-color: #2a1440;
+  background-size: cover;
+  background-position: center;
+}
+.sky.kingdoms-sky .sheet {
+  background: rgba(255, 248, 253, .78);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 10px 0 rgba(40, 16, 60, .16);
+}
 .story {
   min-height: calc(100dvh - var(--dock-h) - 36px);
   border-radius: 28px;
@@ -758,12 +922,19 @@ input[type="text"], input[type="password"], .draft {
   align-items: center;
   width: 100%;
   text-align: left;
-  background: white;
-  border: 3px solid #f3d4ea;
+  background: rgba(255, 255, 255, .82);
+  border: 3px solid rgba(243, 212, 234, .7);
   border-radius: 18px;
   padding: 8px 10px;
+  backdrop-filter: blur(6px);
+  animation: kingdom-pop .45s ease both;
+  animation-delay: calc(var(--i, 0) * 55ms);
 }
 .kingdom-card.locked { filter: grayscale(.45); }
+@keyframes kingdom-pop {
+  from { opacity: 0; transform: translateY(12px) scale(.96); }
+  to { opacity: 1; transform: none; }
+}
 .k-num {
   width: 36px;
   height: 36px;
