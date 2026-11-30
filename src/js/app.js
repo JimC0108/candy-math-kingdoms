@@ -346,15 +346,29 @@ function kingdomsHTML() {
   const cards = kingdomsIn(S.world).map((kingdom) => {
     const open = kingdomOpen(profile, kingdom);
     const done = levelsInKingdom(kingdom.id).filter((level) => profile.levels[level.id]?.stars > 0).length;
-    return `<button class="kingdom-card ${open ? "" : "locked"}" type="button" data-action="pick-kingdom" data-id="${kingdom.id}" style="--i:${kingdom.n - 1}">
-      <span class="k-num">${open ? kingdom.n : "🔒"}</span>
-      <span><strong>${esc(kingdom.name)}</strong><small>${open ? `${done} / 10 levels` : "Locked"} · ${esc(kingdom.lesson)}</small></span>
+    const icon = `${CANDY_FILES[(kingdom.n - 1) % CANDY_FILES.length]}.png`;
+    const status = open ? `${done} / 10 levels` : "Locked";
+    const badge = open
+      ? `<span class="k-badge num">${kingdom.n}</span>`
+      : `<span class="k-badge lock" aria-hidden="true"><svg viewBox="0 0 20 20" width="14" height="14"><path fill="#7a4a00" d="M6.2 8.2V6.1a3.8 3.8 0 0 1 7.6 0v2.1h1.4v8.3H4.8V8.2Zm2-2.1a1.8 1.8 0 1 1 3.6 0v2.1H8.2Z"/></svg></span>`;
+    return `<button class="kingdom-card tone-${(kingdom.n - 1) % 3} ${open ? "" : "locked"}" type="button" data-action="pick-kingdom" data-id="${kingdom.id}" style="--i:${kingdom.n - 1}">
+      <span class="k-sprinkles" aria-hidden="true"><i>✦</i><i>♡</i><i>✦</i><i>♡</i></span>
+      <span class="k-icon"><img src="${spriteURL(icon)}" alt="">${badge}</span>
+      <span class="k-copy"><strong>${esc(kingdom.name)}</strong><small>${status} · ${esc(kingdom.lesson)}</small></span>
+      <span class="k-go" aria-hidden="true">›</span>
     </button>`;
   }).join("");
-  return `${topbar()}<section class="sheet">
-    <h1>${esc(world.name)}</h1>
-    <p>${esc(world.tagline)}. Only kingdom 1 starts open. Finish all 10 levels to unlock the next kingdom.</p>
-    <button class="btn gold" type="button" data-action="planet-story">Watch planet story</button>
+  const knockout = `<svg class="planet-knockout" width="0" height="0" aria-hidden="true"><filter id="planet-knockout" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  6 6 6 0 -0.8"/></filter></svg>`;
+  return `${topbar()}<section class="sheet kingdoms-panel world-${world.id}">
+    ${knockout}
+    <div class="kingdoms-head">
+      <div class="kingdoms-head-copy">
+        <h1>${esc(world.name)} <span class="kingdoms-star" aria-hidden="true">★</span></h1>
+        <p>${esc(world.tagline)}. Only kingdom 1 starts open. Finish all 10 levels to unlock the next kingdom.</p>
+        <button class="story-pill" type="button" data-action="planet-story">Watch planet story <span class="play-dot" aria-hidden="true">▶</span></button>
+      </div>
+      <span class="kingdoms-mascot"><img src="${spriteURL(world.art)}" alt=""></span>
+    </div>
     <div class="kingdom-list">${cards}</div>
   </section>${dock("planets")}`;
 }
