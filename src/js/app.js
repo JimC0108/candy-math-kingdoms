@@ -255,13 +255,40 @@ function planetsHTML() {
   const profile = S.profile;
   const cards = WORLDS.map((world) => {
     const locked = world.locked || !planetOpen(profile, world.id);
-    const note = world.locked ? "Coming soon" : locked ? "Finish every Sugarnova kingdom" : world.tagline;
+    const note = world.locked ? "Coming soon" : locked ? "Finish Sugarnova to unlock" : world.tagline;
     return `<button class="planet-card ${locked ? "locked" : ""}" type="button" data-action="pick-planet" data-world="${world.id}">
-      <img src="${spriteURL(world.art)}" alt="">
-      <span><strong>${esc(world.title)}</strong><small>${esc(note)}</small></span>
+      <span class="planet-orb"><img src="${spriteURL(world.art)}" alt=""></span>
+      <strong>${esc(world.name)}</strong>
+      <small>${esc(note)}</small>
     </button>`;
   }).join("");
-  return `${topbar()}<section class="sheet"><h1>Candy Galaxy</h1><p>Pick a planet. Each kingdom is one topic, with 10 levels inside.</p><div class="planet-grid">${cards}</div></section>${dock("planets")}`;
+  const knockout = `<svg class="planet-knockout" width="0" height="0" aria-hidden="true"><filter id="planet-knockout" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  6 6 6 0 -0.8"/></filter></svg>`;
+  return `${topbar()}<section class="galaxy">${knockout}<h1>Candy Galaxy</h1><p>Pick a planet. Each kingdom is one topic, with 10 levels inside.</p><div class="planet-grid">${cards}</div></section>${dock("planets")}`;
+}
+
+function reducedMotion() {
+  return typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function zoomPlanetThen(button, done) {
+  if (!button || reducedMotion()) {
+    done();
+    return;
+  }
+  const grid = button.closest(".planet-grid");
+  const orb = button.querySelector(".planet-orb") || button;
+  const rect = orb.getBoundingClientRect();
+  const dx = window.innerWidth / 2 - (rect.left + rect.width / 2);
+  const dy = window.innerHeight / 2 - (rect.top + rect.height / 2);
+  const scale = Math.min(2.15, Math.min(window.innerWidth, window.innerHeight) / Math.max(rect.width, 1) * 0.62);
+  grid?.classList.add("zooming");
+  button.classList.add("zooming-in");
+  button.style.transform = `translate(${dx}px, ${dy}px) scale(${scale})`;
+  S.busy = true;
+  setTimeout(() => {
+    S.busy = false;
+    done();
+  }, 1000);
 }
 
 function taleSlides() {
@@ -318,7 +345,7 @@ function kingdomsHTML() {
   const cards = kingdomsIn(S.world).map((kingdom) => {
     const open = kingdomOpen(profile, kingdom);
     const done = levelsInKingdom(kingdom.id).filter((level) => profile.levels[level.id]?.stars > 0).length;
-    return `<button class="kingdom-card ${open ? "" : "locked"}" type="button" data-action="pick-kingdom" data-id="${kingdom.id}">
+    return `<button class="kingdom-card ${open ? "" : "locked"}" type="button" data-action="pick-kingdom" data-id="${kingdom.id}" style="--i:${kingdom.n - 1}">
       <span class="k-num">${open ? kingdom.n : "🔒"}</span>
       <span><strong>${esc(kingdom.name)}</strong><small>${open ? `${done} / 10 levels` : "Locked"} · ${esc(kingdom.lesson)}</small></span>
     </button>`;
@@ -581,7 +608,10 @@ function render() {
     });
     return;
   }
-  root.innerHTML = `<div class="sky">${screens[S.screen]()}</div>`;
+  const skyClass = S.screen === "planets" ? "sky galaxy-sky" : S.screen === "kingdoms" ? "sky kingdoms-sky" : "sky";
+  const art = S.screen === "kingdoms" ? spriteURL(S.world === 2 ? "forest.jpg" : "kingdom.jpg") : "";
+  const skyStyle = art ? ` style="background-image:linear-gradient(rgba(20,8,40,.18), rgba(20,8,40,.28)),url('${art}')"` : "";
+  root.innerHTML = `<div class="${skyClass}"${skyStyle}>${screens[S.screen]()}</div>`;
   if (S.screen === "review" && S.review && S.review.phase === "ask") startTimer(() => answerReview(null));
   if (S.screen === "board" && S.boardTab === "online" && leaderboard.mode === "supabase" && !S.boardRows.length && !S.boardNote) loadOnline();
 }
@@ -938,7 +968,7 @@ function startLevel(id) {
     return;
   }
   if (!planetOpen(S.profile, level.world)) {
-    toast("Finish every Sugarnova kingdom to open Fructara.");
+    toast("Finish Sugarnova to unlock.");
     return;
   }
   const kingdom = kingdomById(level.kingdom);
@@ -1116,13 +1146,16 @@ function onClick(event) {
       return;
     }
     if (!planetOpen(S.profile, world.id)) {
-      toast("Finish every Sugarnova kingdom to open Fructara.");
+      toast("Finish Sugarnova to unlock.");
       return;
     }
-    S.world = world.id;
-    S.kingdom = kingdomsIn(world.id)[0].id;
-    if (!S.profile.seenPlanets[world.id]) openTale("planet");
-    else go("kingdoms");
+    if (S.busy) return;
+    zoomPlanetThen(button, () => {
+      S.world = world.id;
+      S.kingdom = kingdomsIn(world.id)[0].id;
+      if (!S.profile.seenPlanets[world.id]) openTale("planet");
+      else go("kingdoms");
+    });
   } else if (action === "kingdoms") go("kingdoms");
   else if (action === "pick-kingdom") {
     const kingdom = kingdomById(button.dataset.id);
@@ -1184,7 +1217,7 @@ function onClick(event) {
       return;
     }
     if (world === 2 && !planetOpen(S.profile, 2)) {
-      toast("Finish every Sugarnova kingdom to open Fructara.");
+      toast("Finish Sugarnova to unlock.");
       return;
     }
     S.world = world;
