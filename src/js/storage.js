@@ -1,7 +1,7 @@
 import { LEVELS, LEGACY_LEVELS } from "./levels.js";
 import { DEFAULT_AVATAR, DEFAULT_OWNED, ITEMS, SCENES, itemById, wearField } from "./chibi.js";
 
-const KEY = "cmq-profiles-v1";
+const PROFILE_KEY = "cmq-profiles-v1";
 
 const WHOLE = new Set(["ass", "hell", "damn", "crap", "stupid", "idiot", "hate", "bobo", "tanga", "gago", "ulol", "puta", "shit", "fuck", "bitch", "dick", "porn", "nazi", "kill", "sex", "sexy"]);
 const STEMS = ["fuck", "shit", "bitch", "punyeta", "tarantado", "pakyu", "kingina", "leche"];
@@ -60,6 +60,33 @@ const HAIR_ACC = new Set(["crown", "flower", "bow"]);
 const PETS = new Set(["none", "puppy", "kitty", "bird", "dragon"]);
 const SCENE_KEYS = new Set(SCENES.map((scene) => scene.id.slice(3)));
 
+
+export const CERT_GOAL = 400;
+export const REVIEW_GEMS = 2;
+
+export const DAILY_CROWNS = [
+  { id: "crown-ruby", name: "Ruby Crown", color: "#ff4f6d" },
+  { id: "crown-sunshine", name: "Sunshine Crown", color: "#ffb703" },
+  { id: "crown-mint", name: "Mint Crown", color: "#2fce72" },
+  { id: "crown-sky", name: "Sky Crown", color: "#2aa8f6" },
+  { id: "crown-grape", name: "Grape Crown", color: "#8b5cff" },
+  { id: "crown-peach", name: "Peach Crown", color: "#ff8a5b" },
+  { id: "crown-gold", name: "Gold Crown", color: "#e8c44d" },
+];
+
+export const RAINBOW_CROWN = { id: "crown-rainbow", name: "Rainbow Streak Crown", color: "rainbow" };
+
+export function manilaYmd(now = new Date()) {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+}
+
+export function previousYmd(ymd) {
+  const [year, month, day] = ymd.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  date.setUTCDate(date.getUTCDate() - 1);
+  return date.toISOString().slice(0, 10);
+}
+
 export function migrateProfile(profile) {
   const saved = profile.avatar || {};
   const next = {
@@ -115,11 +142,15 @@ export function migrateProfile(profile) {
     if (oldSugarnova >= 8 || anyFructara) profile.fructaraOpen = true;
     profile.levelMap = "kingdoms-v1";
   }
+  if (!profile.streak) profile.streak = { days: 0, lastYmd: "", best: 0 };
+  if (!Array.isArray(profile.crowns)) profile.crowns = [];
+  if (!profile.reviewDay) profile.reviewDay = { ymd: "", count: 0 };
+  if (profile.challenge && profile.challenge.goal === 2400) profile.challenge.goal = CERT_GOAL;
 }
 
 export function loadDB() {
   try {
-    const parsed = JSON.parse(localStorage.getItem(KEY) || "");
+    const parsed = JSON.parse(localStorage.getItem(PROFILE_KEY) || "");
     if (!parsed || typeof parsed !== "object") return { profiles: {}, currentId: null };
     parsed.profiles ||= {};
     for (const profile of Object.values(parsed.profiles)) {
@@ -137,7 +168,7 @@ export function loadDB() {
 
 export function saveDB(db) {
   try {
-    localStorage.setItem(KEY, JSON.stringify(db));
+    localStorage.setItem(PROFILE_KEY, JSON.stringify(db));
     return true;
   } catch {
     return false;
@@ -162,7 +193,7 @@ export function createProfile(name, pin, base = "girl") {
     stats: { correct: 0, wrong: 0, streak: 0, bestStreak: 0, speed: 0, reviewed: 0, bought: 0 },
     badges: [],
     skills: {},
-    challenge: { start: now, earned: 0, goal: 2400, days: 14, done: false },
+    challenge: { start: now, earned: 0, goal: CERT_GOAL, days: 14, done: false },
     week: { id: isoWeek(new Date()), stars: 0 },
     remote: null,
     seenStory: false,
@@ -170,6 +201,9 @@ export function createProfile(name, pin, base = "girl") {
     seenKingdoms: {},
     fructaraOpen: false,
     levelMap: "kingdoms-v1",
+    streak: { days: 0, lastYmd: "", best: 0 },
+    crowns: [],
+    reviewDay: { ymd: "", count: 0 },
   };
 }
 
@@ -192,7 +226,7 @@ export const BADGES = [
   { id: "shop-star", name: "Shop Star", desc: "Buy an item with gems" },
   { id: "review-rookie", name: "Review Rookie", desc: "Answer 10 review questions" },
   { id: "mastery-spark", name: "Mastery Spark", desc: "Reach 80% on a topic after 5 tries" },
-  { id: "gem-certificate", name: "Gem Certificate", desc: "Finish a 2,400 gem challenge" },
+  { id: "gem-certificate", name: "Gem Certificate", desc: "Finish a 400 gem challenge" },
   { id: "decorator", name: "Decorator", desc: "Unlock a background" },
 ];
 
@@ -237,12 +271,45 @@ export function challengeView(profile, now = Date.now()) {
   };
 }
 
-function addGems(profile, amount) {
+export function addGems(profile, amount, now = Date.now()) {
   if (amount <= 0) return;
-  refreshChallenge(profile);
+  refreshChallenge(profile, now);
   profile.gems += amount;
   profile.challenge.earned += amount;
   if (profile.challenge.earned >= profile.challenge.goal) profile.challenge.done = true;
+}
+
+export function awardReviewGems(profile, now = Date.now()) {
+  addGems(profile, REVIEW_GEMS, now);
+}
+
+export function creditDailyProgress(profile, kind, now = new Date()) {
+  const ymd = manilaYmd(now);
+  if (kind === "review") {
+    if (profile.reviewDay?.ymd !== ymd) profile.reviewDay = { ymd, count: 0 };
+    profile.reviewDay.count += 1;
+    if (profile.reviewDay.count < 5) return null;
+  }
+  if (profile.streak?.lastYmd === ymd) return null;
+  if (!profile.streak) profile.streak = { days: 0, lastYmd: "", best: 0 };
+  if (!Array.isArray(profile.crowns)) profile.crowns = [];
+  if (profile.streak.lastYmd && previousYmd(ymd) === profile.streak.lastYmd) profile.streak.days += 1;
+  else profile.streak.days = 1;
+  profile.streak.lastYmd = ymd;
+  profile.streak.best = Math.max(profile.streak.best || 0, profile.streak.days);
+  const gems = Math.min(20, 5 * profile.streak.days);
+  addGems(profile, gems, now instanceof Date ? now.getTime() : now);
+  const crown = DAILY_CROWNS[Math.min(profile.streak.days, 7) - 1];
+  const fresh = { gems, days: profile.streak.days, crown: null, rainbow: false };
+  if (crown && !profile.crowns.includes(crown.id)) {
+    profile.crowns.push(crown.id);
+    fresh.crown = crown;
+  }
+  if (profile.streak.days >= 7 && !profile.crowns.includes(RAINBOW_CROWN.id)) {
+    profile.crowns.push(RAINBOW_CROWN.id);
+    fresh.rainbow = true;
+  }
+  return fresh;
 }
 
 export function collectBadges(profile) {
@@ -310,9 +377,10 @@ export function grantLevel(profile, level, stars, score) {
     rewarded: prev.rewarded || stars > 0,
   };
   const before = rankOf({ ...profile, levels: { ...profile.levels, [level.id]: prev } });
+  const streak = stars > 0 ? creditDailyProgress(profile, "level") : null;
   const badges = collectBadges(profile);
   const rank = rankOf(profile);
-  return { gems: gained + bonusGems, item, stars, badges, rank, rankUp: before.name !== rank.name };
+  return { gems: gained + bonusGems, item, stars, badges, rank, rankUp: before.name !== rank.name, streak };
 }
 
 export function noteAnswer(profile, skill, correct, speedy, review = false) {

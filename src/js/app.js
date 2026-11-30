@@ -1,4 +1,5 @@
 import { QUESTIONS, SKILLS, TIME_LIMIT, questionsFor, displayChoice } from "./questions.js";
+import { answersMatch } from "./answers.js";
 import { LEVELS, WORLDS, worldById, levelsInKingdom, kingdomsIn, kingdomById, nextLevel, nextKingdom, kingdomOpen, planetOpen, planetSlides, kingdomSlides, starsFor } from "./levels.js";
 import { createState, trySwap, clearCells, cellsInBurst, shuffleState, grantMoves, hint } from "./match3.js";
 import { chibiSVG, ITEMS, TABS, itemsIn, sceneFile, spriteURL, wearField } from "./chibi.js";
@@ -9,7 +10,8 @@ import { createLeaderboard } from "./leaderboard.js";
 import {
   loadDB, saveDB, createProfile, cleanName, kindName, hashPin, rankOf, worldStars,
   grantLevel, noteAnswer, buyItem, challengeView, nextPrize, mastery, collectBadges,
-  BADGES, leaderRow, findItem,
+  BADGES, leaderRow, findItem, addGems, awardReviewGems, creditDailyProgress,
+  DAILY_CROWNS, RAINBOW_CROWN,
 } from "./storage.js";
 
 const audio = createAudio();
@@ -142,7 +144,11 @@ function gemPanel(profile) {
   const challenge = challengeView(profile);
   if (profile.challenge.start !== challengeStart) save();
   const pct = Math.min(100, Math.round((challenge.earned / challenge.goal) * 100));
-  const art = unlock ? chibiSVG({ ...profile.avatar, [unlock.slot]: unlock.key }, 92) : chestSVG();
+  const field = unlock ? wearField(unlock) : "";
+  const preview = unlock && field && field !== "accessory" && field !== "background"
+    ? { ...profile.avatar, [field]: unlock.key }
+    : profile.avatar;
+  const art = unlock ? chibiSVG(preview, 92) : chestSVG();
   return `<aside class="gem-panel">
     <h2>Gem achievements</h2>
     <div class="total-label">Your total gems</div>
@@ -193,14 +199,81 @@ function loginHTML() {
   </section>`;
 }
 
+
+function pipSVG(size = 88) {
+  return `<svg class="pip-sprite" viewBox="0 0 80 80" width="${size}" height="${size}" aria-hidden="true">
+    <ellipse cx="40" cy="70" rx="18" ry="5" fill="rgba(80,20,80,.18)"/>
+    <circle cx="40" cy="46" r="20" fill="#ffe38a"/>
+    <circle cx="40" cy="46" r="20" fill="none" stroke="#f3c14a" stroke-width="2"/>
+    <circle cx="33" cy="42" r="3.2" fill="#3b1d58"/>
+    <circle cx="47" cy="42" r="3.2" fill="#3b1d58"/>
+    <circle cx="34.2" cy="40.8" r="1.1" fill="#fff"/>
+    <circle cx="48.2" cy="40.8" r="1.1" fill="#fff"/>
+    <path d="M34 52c4 5 8 5 12 0" fill="none" stroke="#c73378" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M22 28l6 10 7-8 5 9 7-9 6 8 7-10-8 2-5-8-7 7-6-7-7 8z" fill="#ff4f9a" stroke="#c73378" stroke-width="1.4" stroke-linejoin="round"/>
+    <circle cx="40" cy="18" r="3.2" fill="#ffe56a" stroke="#d59200" stroke-width="1"/>
+  </svg>`;
+}
+
+function fogSVG(size = 100, shrink = false) {
+  return `<svg class="fog-sprite${shrink ? " shrink" : ""}" viewBox="0 0 120 90" width="${size}" height="${Math.round(size * 0.75)}" aria-hidden="true">
+    <ellipse cx="60" cy="52" rx="38" ry="24" fill="#9b7ad6"/>
+    <ellipse cx="36" cy="48" rx="20" ry="18" fill="#b59ae8"/>
+    <ellipse cx="86" cy="50" rx="22" ry="18" fill="#8a66c8"/>
+    <ellipse cx="60" cy="36" rx="24" ry="16" fill="#cbb6f5"/>
+    <circle cx="48" cy="48" r="4" fill="#3b1d58"/>
+    <circle cx="70" cy="48" r="4" fill="#3b1d58"/>
+    <path d="M50 62 q10 6 20 0" fill="none" stroke="#3b1d58" stroke-width="2.2" stroke-linecap="round"/>
+    <circle cx="46" cy="46" r="1.2" fill="#fff"/>
+    <circle cx="68" cy="46" r="1.2" fill="#fff"/>
+  </svg>`;
+}
+
+function castRow(line, opts = {}) {
+  const shrink = Boolean(opts.shrink);
+  const showFog = opts.fog !== false;
+  return `<div class="cast-row">
+    <div class="cast-pip">${pipSVG(72)}<span class="speech">${esc(line)}</span></div>
+    ${showFog ? `<div class="cast-fog">${fogSVG(96, shrink)}</div>` : ""}
+  </div>`;
+}
+
+function confettiHTML() {
+  if (reducedMotion()) return "";
+  const colors = ["#ff4f9a", "#ffd45a", "#2fce72", "#2aa8f6", "#8b5cff", "#fff"];
+  return `<div class="confetti" aria-hidden="true">${Array.from({ length: 24 }, (_, i) => {
+    const left = 4 + (i * 17) % 92;
+    const delay = (i % 8) * 40;
+    const color = colors[i % colors.length];
+    return `<i style="left:${left}%;background:${color};animation-delay:${delay}ms"></i>`;
+  }).join("")}</div>`;
+}
+
+function winStars(count) {
+  return `<div class="win-stars">${[1, 2, 3].map((n) => `<span class="win-star ${n <= count ? "on" : ""}" style="animation-delay:${(n - 1) * 120}ms">★</span>`).join("")}</div>`;
+}
+
+function musicScene() {
+  if (S.screen === "login" || S.screen === "greet" || S.screen === "story" || S.screen === "tale") return "greet";
+  if (S.screen === "planets" || S.screen === "kingdoms" || S.screen === "map" || S.screen === "help") return S.world === 2 ? "fructara" : "sugarnova";
+  return "play";
+}
+
 function greetHTML() {
   const profile = S.profile;
   const hello = S.firstVisit ? "Welcome" : "Welcome back";
   const picture = spriteURL(sceneFile(profile.avatar.background, S.world));
-  return `<section class="greet card scene-page" style="background-image:url('${picture}')">${chibiSVG(profile.avatar, 180, { scene: true, world: S.world })}
+  const streak = profile.streak || { days: 0, best: 0 };
+  const rainbow = profile.crowns?.includes(RAINBOW_CROWN.id);
+  const pips = DAILY_CROWNS.map((crown) => `<span class="streak-pip ${profile.crowns?.includes(crown.id) ? "on" : ""}" style="--crown:${crown.color}" title="${esc(crown.name)}"></span>`).join("");
+  const crownDrop = rainbow || streak.days ? `<div class="crown-drop${rainbow ? " rainbow" : ""}" aria-hidden="true">👑</div>` : "";
+  return `<section class="greet card scene-page" style="background-image:url('${picture}')">${crownDrop}${chibiSVG(profile.avatar, 180, { scene: true, world: S.world })}
     <h1>${hello}, ${esc(profile.name)}!</h1>
     <p class="rank-pill">${esc(rankOf(profile).name)}</p>
+    <div class="streak-row"><span class="streak-label">Daily streak: ${streak.days || 0} day${streak.days === 1 ? "" : "s"}</span><div class="streak-pips">${pips}</div>${rainbow ? `<p class="rainbow-note">Rainbow Streak Crown unlocked!</p>` : ""}</div>
     <p>${S.firstVisit ? "This explorer is yours. Win levels, earn gems, and dress them up." : "Your stars, gems, and outfit were waiting here."}</p>
+    <p class="session-hint">Today's idea: two quick levels, or about 10 minutes. You can stop anytime.</p>
+    ${castRow("Pip is ready. Let's shoo that fog!")}
     <button class="btn pink wide" type="button" data-action="planets">Let's play!</button>
   </section>`;
 }
@@ -208,11 +281,10 @@ function greetHTML() {
 const NODES = [[22, 78], [40, 64], [24, 52], [42, 40], [62, 30], [44, 20], [66, 14], [82, 28], [64, 44], [82, 58]];
 
 const STORY = [
-  { image: "story-1-galaxy.jpg", text: "Far beyond the clouds, three planets glow in the Candy Galaxy: sweet Sugarnova, leafy Fructara, and sparkling Crystallis." },
-  { image: "story-2-fog.jpg", text: "One day the grumpy Muddle Fog drifted in and scrambled every number! The kingdoms lost their colors, and the candies stopped shining." },
-  { image: "story-3-launch.jpg", text: "Only a Math Explorer can clear the fog. Every correct answer pops a power-up and brings a kingdom's color back!" },
-  { image: "planet-1-sugarnova.jpg", sky: true, text: "{name}, your adventure begins on Sugarnova. Solve, match, and collect gems to win new outfits along the way!" },
-  { image: "story-1-galaxy.jpg", start: true, text: "Free all the kingdoms to light up each planet. Ready, explorer? Let's go!" },
+  { image: "story-1-galaxy.jpg", text: "{name}, the Candy Galaxy is fading." },
+  { image: "story-2-fog.jpg", fog: true, text: "Muddle Fog scrambled the numbers and hid the colors in every kingdom." },
+  { image: "story-3-launch.jpg", pip: true, text: "Pip: Match candies, solve the lock, give us our colors back!" },
+  { image: "planet-1-sugarnova.jpg", sky: true, start: true, text: "Sugarnova's Angle Arch is open. Let's go!" },
 ];
 
 function storyHTML() {
@@ -220,6 +292,7 @@ function storyHTML() {
   const text = slide.text.replaceAll("{name}", S.profile.name);
   const sky = slide.sky ? " story-sky" : "";
   return `${topbar()}<section class="story${sky}" style="background-image:url('${spriteURL(slide.image)}')">
+    ${castRow(slide.pip ? text : "Pip is cheering for you!", { fog: slide.fog, shrink: false })}
     <div class="story-card">
       <p>${esc(text)}</p>
       <div class="story-actions">
@@ -255,7 +328,7 @@ function planetsHTML() {
   const profile = S.profile;
   const cards = WORLDS.map((world) => {
     const locked = world.locked || !planetOpen(profile, world.id);
-    const note = world.locked ? "Coming soon" : locked ? "Finish Sugarnova to unlock" : world.tagline;
+    const note = world.locked ? "Coming soon" : locked ? "Earn 8 Sugarnova stars, or clear 2 kingdoms" : world.tagline;
     return `<button class="planet-card ${locked ? "locked" : ""}" type="button" data-action="pick-planet" data-world="${world.id}">
       <span class="planet-orb"><img src="${spriteURL(world.art)}" alt=""></span>
       <strong>${esc(world.name)}</strong>
@@ -303,6 +376,7 @@ function taleHTML() {
   const text = slide.text.replaceAll("{name}", S.profile.name);
   const sky = slide.sky ? " story-sky" : "";
   return `${topbar()}<section class="story${sky}" style="background-image:url('${spriteURL(slide.image)}')">
+    ${castRow(text, { fog: true, shrink: Boolean(slide.start) })}
     <div class="story-card">
       <p>${esc(text)}</p>
       <div class="story-actions">
@@ -636,8 +710,12 @@ function profileHTML() {
       <div class="stat"><b>${stars}</b><br>Stars</div>
       <div class="stat"><b>${profile.gems}</b><br>Gems</div>
       <div class="stat"><b>${profile.stats.correct}</b><br>Correct answers</div>
-      <div class="stat"><b>${profile.stats.bestStreak}</b><br>Best streak</div>
+      <div class="stat"><b>${profile.stats.bestStreak}</b><br>Best answer streak</div>
+      <div class="stat"><b>${profile.streak?.days || 0}</b><br>Daily streak</div>
+      <div class="stat"><b>${profile.streak?.best || 0}</b><br>Best daily streak</div>
     </div>
+    <h2>Daily crowns</h2>
+    <div class="streak-pips big">${DAILY_CROWNS.map((crown) => `<span class="streak-pip ${profile.crowns?.includes(crown.id) ? "on" : ""}" style="--crown:${crown.color}" title="${esc(crown.name)}"></span>`).join("")}${profile.crowns?.includes(RAINBOW_CROWN.id) ? `<span class="streak-pip on rainbow" title="${esc(RAINBOW_CROWN.name)}"></span>` : ""}</div>
     <h2>Badges</h2>
     <div class="badge-grid">${BADGES.map((badge) => `<div class="badge ${profile.badges.includes(badge.id) ? "" : "off"}"><strong>${esc(badge.name)}</strong><br><small>${esc(badge.desc)}</small></div>`).join("")}</div>
     <button class="btn gold wide" type="button" data-action="cert">Certificate</button>
@@ -695,7 +773,7 @@ function reviewHTML() {
 
 function helpHTML() {
   return `${topbar()}<section class="sheet"><h1>How to play</h1>
-    <p>Each planet has a kingdom for every topic. Each kingdom has 10 levels. Finish them all to open the next kingdom. Finish every Sugarnova kingdom to open Fructara.</p>
+    <p>Each planet has a kingdom for every topic. Each kingdom has 10 levels. Finish them all to open the next kingdom. Fructara opens after 8 Sugarnova stars, or after you clear 2 kingdoms. Clear every Sugarnova kingdom to earn a special badge.</p>
     <p>Swipe three matching candies. Clear the score before your moves run out.</p>
     <p>A locked power-up shows up at random. Solve the math to use it. A wrong answer or a timeout pops the power-up, then shows the right answer.</p>
     <p>Easy questions give about 20 seconds, medium about 40, and hard multi-step questions about 75.</p>
@@ -732,9 +810,10 @@ function questionInner(q, explained, auto = false) {
       ${q.answerFormat === "fraction" ? `<button class="btn gold wide" type="button" data-key="space" ${explained ? "disabled" : ""}>space</button><p>Type a fraction like 3/4 or a mixed number like 1 3/4.</p>` : ""}
       <button class="btn green wide" type="button" data-action="submit-number" ${explained ? "disabled" : ""}>Check</button>`;
   const picked = S.question?.picked ?? S.review?.picked;
-  const right = explained && picked != null && canonAnswer(q, picked) === q.answer;
-  const lead = right ? "Correct!" : S.review ? "Not quite." : "The power-up fizzled.";
-  const explain = explained ? `<div class="explain"><strong>${lead} Answer: ${esc(displayChoice(q, q.answer))}</strong><p>${esc(q.explain)}</p>${auto ? "" : `<button class="btn purple wide" type="button" data-action="next-explain">Continue</button>`}</div>` : `<button class="btn gold tiny" type="button" data-action="show-me">Show me</button>`;
+  const right = explained && picked != null && answersMatch(q, picked);
+  const lead = right ? "Correct! Pip: Yes! The arch is glowing!" : S.review ? "Not quite." : "The power-up fizzled. Muddle Fog: Heh, that number slipped.";
+  const continueLabel = right && S.question ? "I get it! +1 gem" : "Continue";
+  const explain = explained ? `<div class="explain"><strong>${lead} Answer: ${esc(displayChoice(q, q.answer))}</strong><p>${esc(q.explain)}</p>${auto ? "" : `<button class="btn purple wide" type="button" data-action="next-explain">${continueLabel}</button>`}</div>` : `<button class="btn gold tiny" type="button" data-action="show-me">Show me</button>`;
   const seconds = Math.max(0, Math.ceil(((S.question || S.review)?.left || 0) / 1000));
   const total = (S.question || S.review)?.total || TIME_LIMIT[q.difficulty] * 1000;
   const left = (S.question || S.review)?.left ?? total;
@@ -764,7 +843,7 @@ function render() {
   const toastEl = document.getElementById("toast");
   if (toastEl) toastEl.hidden = true;
   const root = document.getElementById("app");
-  const screens = { login: loginHTML, greet: greetHTML, story: storyHTML, tale: taleHTML, planets: planetsHTML, kingdoms: kingdomsHTML, map: mapHTML, shop: shopHTML, profile: profileHTML, board: boardHTML, review: reviewHTML, help: helpHTML, cert: certHTML };
+  const screens = { login: loginHTML, greet: greetHTML, story: storyHTML, tale: taleHTML, planets: planetsHTML, kingdoms: kingdomsHTML, map: mapHTML, shop: shopHTML, profile: profileHTML, board: boardHTML, review: reviewHTML, help: helpHTML, cert: certHTML, win: winHTML };
   if (S.screen === "level") {
     root.innerHTML = `<div class="sky playing">${levelHTML()}</div>`;
     requestAnimationFrame(() => {
@@ -781,6 +860,8 @@ function render() {
   root.innerHTML = `<div class="${skyClass}"${skyStyle}>${screens[S.screen]()}</div>`;
   if (S.screen === "review" && S.review && S.review.phase === "ask") startTimer(() => answerReview(null));
   if (S.screen === "board" && S.boardTab === "online" && leaderboard.mode === "supabase" && !S.boardRows.length && !S.boardNote) loadOnline();
+  audio.setScene(musicScene());
+  if (S.screen === "win") animateGemCount(S.celebrate?.gems || 0);
 }
 
 function updateHUD() {
@@ -952,7 +1033,9 @@ function selectTile(r, c) {
 
 function maybeSpawn() {
   if (!S.run || S.run.lock || S.run.movesUsed < 2 || S.run.state.status !== "playing" || S.run.state.movesLeft < 3) return;
-  if (Math.random() > 0.45) return;
+  const early = S.run.level.easyStart || (S.run.level.kingdom === "angles" && S.run.level.n <= 2);
+  if (!early && Math.random() > 0.45) return;
+  if (early && S.run.movesUsed > 2 && Math.random() > 0.45) return;
   const cells = S.run.state.grid.flat();
   const cell = cells[Math.floor(Math.random() * cells.length)];
   const power = ["bomb", "line", "color", "shuffle", "moves"][Math.floor(Math.random() * 5)];
@@ -979,7 +1062,8 @@ function openQuestion(forced, options = {}) {
   const q = allowed || source[Math.floor(Math.random() * source.length)];
   S.run.used.add(q.id);
   const choices = options.order === "given" ? [...(q.choices || [])] : shuffle(q.choices || []);
-  S.question = { q, power: S.run.lock?.power || "bomb", total: TIME_LIMIT[q.difficulty] * 1000, left: TIME_LIMIT[q.difficulty] * 1000, choices, draft: "", done: false, picked: null };
+  S.question = { q, power: S.run.lock?.power || "bomb", total: TIME_LIMIT[q.difficulty] * 1000, left: TIME_LIMIT[q.difficulty] * 1000, choices, draft: "", done: false, picked: null, wasCorrect: false };
+  audio.harp();
   paintQuestion(false);
   startTimer(() => resolvePlay(null));
 }
@@ -991,7 +1075,7 @@ function paintQuestion(mode) {
   host.className = "qcard";
   document.querySelector(".level-screen")?.classList.add("asking");
   const explained = mode === "wrong" || mode === "correct";
-  host.innerHTML = `<h3>Solve to unlock the ${power}!</h3>${questionInner(S.question.q, explained, mode === "correct")}`;
+  host.innerHTML = `<h3>Solve to unlock the ${power}!</h3>${questionInner(S.question.q, explained, false)}`;
   if (S.run) requestAnimationFrame(() => S.run && syncBoard(S.run.state.grid, true));
 }
 
@@ -1018,38 +1102,22 @@ function startTimer(onDone) {
   }, 100);
 }
 
-function canonAnswer(q, raw) {
-  let text = String(raw || "").trim().toLowerCase().replace(/,/g, "");
-  if (q.answerFormat === "integer") {
-    if (!/^-?\d+$/.test(text)) return text;
-    return String(Number(text));
-  }
-  if (q.answerFormat === "fraction") return text.replace(/\s*\/\s*/g, "/").replace(/\s+/g, " ").trim();
-  return text;
-}
-
 function resolvePlay(raw) {
   if (!S.question || S.question.done) return;
   S.question.done = true;
   stopTimer();
   const q = S.question.q;
-  const correct = raw != null && canonAnswer(q, raw) === q.answer;
+  const correct = answersMatch(q, raw);
   const speedy = correct && S.question.left / S.question.total >= 0.5;
   S.question.picked = raw;
+  S.question.wasCorrect = correct;
   const badges = noteAnswer(S.profile, q.skill, correct, speedy, false);
+  S.question.badges = badges;
   save();
   if (correct) {
     audio.good();
+    audio.cheer();
     paintQuestion("correct");
-    const power = S.question.power;
-    setTimeout(async () => {
-      S.question = null;
-      const host = document.getElementById("qcard");
-      if (host) host.innerHTML = "";
-      document.querySelector(".level-screen")?.classList.remove("asking");
-      if (badges.length) toast(`Badge: ${BADGES.find((badge) => badge.id === badges[0]).name}`);
-      await activate(power);
-    }, 650);
     return;
   }
   audio.bad();
@@ -1099,13 +1167,47 @@ function onWin() {
   const stars = starsFor(level, S.run.state);
   const reward = grantLevel(S.profile, level, stars, S.run.state.score);
   audio.star(stars);
+  if (reward.item || reward.streak) audio.bell();
   S.celebrate = { ...reward, level, score: S.run.state.score };
   S.question = null;
   S.run = null;
-  S.screen = "shop";
+  S.screen = "win";
   save();
   submitBoard();
   render();
+}
+
+
+function winHTML() {
+  const profile = S.profile;
+  const reward = S.celebrate;
+  if (!reward) return `${topbar()}<section class="sheet"><h1>Nice work!</h1><button class="btn pink wide" type="button" data-action="planets">Back to the planets</button></section>${dock("planets")}`;
+  const kingdom = reward.level?.kingdom ? kingdomById(reward.level.kingdom) : null;
+  const ending = reward.level?.n === 10 ? kingdom?.ending || "" : "";
+  const shrink = reward.level?.n === 10;
+  const pipLine = ending ? `Pip: Yes! ${ending}` : "Pip: Sparkle time! You got it!";
+  const itemNote = reward.item ? `New prize: ${reward.item.name}!` : reward.gems ? "Gems added to your pouch!" : "You did it!";
+  const streakNote = reward.streak ? `Daily streak: ${reward.streak.days} day${reward.streak.days === 1 ? "" : "s"}! +${reward.streak.gems} gems` : "";
+  return `${topbar()}<section class="win-show">
+    ${confettiHTML()}
+    ${castRow(pipLine, { fog: true, shrink })}
+    <h1>You did it, ${esc(profile.name)}!</h1>
+    ${winStars(reward.stars || 1)}
+    <p class="win-line">${esc(kingdom ? `${kingdom.name} · ${reward.level.name}` : reward.level?.name || "Level complete")}</p>
+    ${ending ? `<p class="win-ending">${esc(ending)}</p>` : ""}
+    <div class="gem-count-up">${gemSVG(36)} <b data-gem-count>${reducedMotion() ? reward.gems : 0}</b> gems</div>
+    ${streakNote ? `<p class="streak-win">${esc(streakNote)}${reward.streak.crown ? ` · ${esc(reward.streak.crown.name)}!` : ""}${reward.streak.rainbow ? " · Rainbow Streak Crown!" : ""}</p>` : ""}
+    <p class="win-item">${esc(itemNote)}${reward.rankUp ? ` New rank: ${esc(reward.rank.name)}!` : ""}</p>
+    <div class="win-actions">
+      <button class="btn pink wide" type="button" data-action="next-level">Next</button>
+      <div class="win-row">
+        <button class="btn gold" type="button" data-action="replay">Replay</button>
+        <button class="btn purple" type="button" data-action="kingdom-map">Map</button>
+      </div>
+      <button class="btn green wide" type="button" data-action="dress-up">Dress up</button>
+    </div>
+    <div class="win-chibi toon-pop">${chibiSVG(profile.avatar, 140, { scene: true, world: S.world })}</div>
+  </section>${dock("shop")}`;
 }
 
 function showLose() {
@@ -1136,7 +1238,7 @@ function startLevel(id) {
     return;
   }
   if (!planetOpen(S.profile, level.world)) {
-    toast("Finish Sugarnova to unlock.");
+    toast("Earn 8 Sugarnova stars, or clear 2 kingdoms, to unlock Fructara.");
     return;
   }
   const kingdom = kingdomById(level.kingdom);
@@ -1175,7 +1277,7 @@ function answerReview(raw) {
   if (!session || session.phase !== "ask") return;
   stopTimer();
   const q = session.queue[session.index];
-  const correct = raw != null && canonAnswer(q, raw) === q.answer;
+  const correct = answersMatch(q, raw);
   session.picked = raw;
   session.phase = "explain";
   if (correct) session.right += 1;
@@ -1189,9 +1291,12 @@ function answerReview(raw) {
 }
 
 function addReviewGem() {
-  S.profile.gems += 1;
-  S.profile.challenge.earned += 1;
-  if (S.profile.challenge.earned >= S.profile.challenge.goal) S.profile.challenge.done = true;
+  awardReviewGems(S.profile);
+  const streak = creditDailyProgress(S.profile, "review");
+  if (streak) {
+    audio.bell();
+    toast(`Daily streak: ${streak.days} day${streak.days === 1 ? "" : "s"}! +${streak.gems} gems`);
+  }
 }
 
 function nextReview() {
@@ -1258,10 +1363,26 @@ function go(screen) {
   if (screen === "shop") S.profile.freshItem = null;
   S.screen = screen;
   if (screen !== "review") S.review = null;
-  if (screen !== "shop") S.celebrate = null;
+  if (screen !== "shop" && screen !== "win") S.celebrate = null;
   overlay("");
   save();
   render();
+}
+
+function animateGemCount(target) {
+  const label = document.querySelector("[data-gem-count]");
+  if (!label) return;
+  if (reducedMotion() || target <= 0) {
+    label.textContent = String(target);
+    return;
+  }
+  const start = performance.now();
+  const tick = (now) => {
+    const t = Math.min(1, (now - start) / 700);
+    label.textContent = String(Math.round(target * t));
+    if (t < 1) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
 }
 
 function onClick(event) {
@@ -1282,6 +1403,7 @@ function onClick(event) {
   const button = event.target.closest("[data-action]");
   if (!button) return;
   const action = button.dataset.action;
+  audio.unlock();
   audio.tap();
   if (action === "login") {
     if (S.screen === "login") submitLogin();
@@ -1314,7 +1436,7 @@ function onClick(event) {
       return;
     }
     if (!planetOpen(S.profile, world.id)) {
-      toast("Finish Sugarnova to unlock.");
+      toast("Earn 8 Sugarnova stars, or clear 2 kingdoms, to unlock Fructara.");
       return;
     }
     if (S.busy) return;
@@ -1358,6 +1480,12 @@ function onClick(event) {
     }
     go("map");
   }
+  else if (action === "dress-up") {
+    S.celebrate = null;
+    S.screen = "shop";
+    overlay("");
+    render();
+  }
   else if (action === "shop") go("shop");
   else if (action === "profile") go("profile");
   else if (action === "help") go("help");
@@ -1385,7 +1513,7 @@ function onClick(event) {
       return;
     }
     if (world === 2 && !planetOpen(S.profile, 2)) {
-      toast("Finish Sugarnova to unlock.");
+      toast("Earn 8 Sugarnova stars, or clear 2 kingdoms, to unlock Fructara.");
       return;
     }
     S.world = world;
@@ -1414,8 +1542,23 @@ function onClick(event) {
     if (S.question) resolvePlay("__show__");
     else if (S.review) answerReview("__show__");
   } else if (action === "next-explain") {
-    if (S.question) closeWrongPower();
-    else nextReview();
+    if (S.question) {
+      if (S.question.wasCorrect) {
+        if (!S.question.bonusGiven) {
+          addGems(S.profile, 1);
+          S.question.bonusGiven = true;
+          save();
+        }
+        const power = S.question.power;
+        const badges = S.question.badges || [];
+        S.question = null;
+        const host = document.getElementById("qcard");
+        if (host) host.innerHTML = "";
+        document.querySelector(".level-screen")?.classList.remove("asking");
+        if (badges.length) toast(`Badge: ${BADGES.find((badge) => badge.id === badges[0])?.name || badges[0]}`);
+        activate(power);
+      } else closeWrongPower();
+    } else nextReview();
   } else if (action === "submit-number") {
     if (S.question) resolvePlay(S.question.draft);
     else if (S.review) answerReview(S.review.draft);
@@ -1444,7 +1587,6 @@ function onClick(event) {
       if (item.price > 0) submitBoard();
     }
   } else if (action === "practice") startReview(button.dataset.skill);
-  else if (action === "close-tutorial") overlay("");
 }
 
 function onInput(event) {
@@ -1611,6 +1753,16 @@ function shotAPI() {
       S.run.state.movesLeft = 8;
       S.run.state.status = "won";
       onWin();
+    },
+    streak(days = 3) {
+      if (!S.profile) this.login();
+      const crowns = DAILY_CROWNS.slice(0, Math.min(7, days)).map((crown) => crown.id);
+      if (days >= 7) crowns.push(RAINBOW_CROWN.id);
+      S.profile.streak = { days, lastYmd: "2026-11-30", best: Math.max(days, S.profile.streak?.best || 0) };
+      S.profile.crowns = crowns;
+      S.screen = "greet";
+      save();
+      render();
     },
     setGems(n) {
       S.profile.gems = n;

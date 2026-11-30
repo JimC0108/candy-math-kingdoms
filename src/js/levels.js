@@ -86,7 +86,8 @@ export const KINGDOMS = SKILLS.map((skill) => {
 });
 
 export const LEVELS = KINGDOMS.flatMap((kingdom) => DIFFICULTIES.map((difficulties, index) => {
-  const target = TARGETS[index];
+  const earlyArch = kingdom.id === "angles" && index < 2;
+  const target = earlyArch ? [350, 400][index] : TARGETS[index];
   return {
     id: `k-${kingdom.id}-${index + 1}`,
     world: kingdom.world,
@@ -95,9 +96,10 @@ export const LEVELS = KINGDOMS.flatMap((kingdom) => DIFFICULTIES.map((difficulti
     name: `Level ${index + 1}`,
     blurb: kingdom.lesson,
     skills: [kingdom.id],
-    difficulties,
-    moves: MOVES[index],
+    difficulties: earlyArch ? ["easy"] : difficulties,
+    moves: earlyArch ? [10, 9][index] : MOVES[index],
     goal: { type: "score", target, label: `Score ${target.toLocaleString("en-US")}` },
+    easyStart: earlyArch,
   };
 }));
 
@@ -168,11 +170,19 @@ export function kingdomOpen(profile, kingdom) {
   return previous ? kingdomCleared(profile, previous) : false;
 }
 
+export function sugarnovaStars(profile) {
+  return levelsIn(1).reduce((sum, level) => sum + (profile.levels[level.id]?.stars || 0), 0);
+}
+
+export function sugarnovaKingdomsCleared(profile) {
+  return kingdomsIn(1).filter((kingdom) => kingdomCleared(profile, kingdom)).length;
+}
+
 export function planetOpen(profile, worldId) {
   if (worldId === 1) return true;
   if (worldId !== 2) return false;
   if (profile.fructaraOpen) return true;
-  return kingdomsIn(1).every((kingdom) => kingdomCleared(profile, kingdom));
+  return sugarnovaStars(profile) >= 8 || sugarnovaKingdomsCleared(profile) >= 2;
 }
 
 export function planetSlides(worldId) {
@@ -180,7 +190,7 @@ export function planetSlides(worldId) {
     return [
       { image: "planet-2-fructara.jpg", sky: true, text: "{name}, welcome to Fructara, the fruit-forest planet. A kingdom grows here for every Term 2 topic." },
       { image: "story-2-fog.jpg", text: "MDAS, measures, time, fractions, factors, and multiples each lost their color to the Muddle Fog." },
-      { image: "story-1-galaxy.jpg", start: true, text: "Start in MDAS Grove. Clear all 10 levels and the next kingdom opens." },
+      { image: "story-1-galaxy.jpg", start: true, text: "The forest is waking. MDAS Grove is first." },
     ];
   }
   return [
@@ -195,7 +205,8 @@ export function kingdomSlides(kingdom) {
   const alt = ["story-3-launch.jpg", "story-1-galaxy.jpg", "story-2-fog.jpg"][kingdom.n % 3];
   return [
     { image: planet, sky: true, text: kingdom.intro[0] },
-    { image: alt, start: true, text: kingdom.intro[1] },
+    { image: alt, text: kingdom.intro[1] },
+    { image: "story-2-fog.jpg", start: true, text: "Pip: Match candies, solve the lock, and shoo the fog away!" },
   ];
 }
 
