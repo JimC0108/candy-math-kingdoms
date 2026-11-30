@@ -1,4 +1,4 @@
-import { LEVELS } from "./levels.js";
+import { LEVELS, LEGACY_LEVELS } from "./levels.js";
 import { DEFAULT_AVATAR, DEFAULT_OWNED, ITEMS, SCENES, itemById, wearField } from "./chibi.js";
 
 const KEY = "cmq-profiles-v1";
@@ -87,6 +87,34 @@ export function migrateProfile(profile) {
   for (const id of DEFAULT_OWNED) owned.add(id);
     profile.owned = [...owned];
   if (profile.seenStory === undefined) profile.seenStory = true;
+  profile.seenPlanets ||= {};
+  profile.seenKingdoms ||= {};
+  if (profile.levelMap !== "kingdoms-v1") {
+    const levels = profile.levels || {};
+    let oldSugarnova = 0;
+    let anyFructara = false;
+    for (const [id, rec] of Object.entries(levels)) {
+      if (!rec || !(rec.stars > 0)) continue;
+      if (id.startsWith("nk-")) oldSugarnova += rec.stars;
+      if (id.startsWith("ff-")) anyFructara = true;
+    }
+    for (const [oldId, skills] of Object.entries(LEGACY_LEVELS)) {
+      const rec = levels[oldId];
+      if (!rec || !(rec.stars > 0)) continue;
+      for (const skill of skills) {
+        const id = `k-${skill}-1`;
+        const prev = levels[id] || { stars: 0, best: 0, rewarded: false };
+        levels[id] = {
+          stars: Math.max(prev.stars || 0, rec.stars || 0),
+          best: Math.max(prev.best || 0, rec.best || 0),
+          rewarded: Boolean(prev.rewarded || rec.rewarded),
+        };
+      }
+    }
+    profile.levels = levels;
+    if (oldSugarnova >= 8 || anyFructara) profile.fructaraOpen = true;
+    profile.levelMap = "kingdoms-v1";
+  }
 }
 
 export function loadDB() {
@@ -138,13 +166,17 @@ export function createProfile(name, pin, base = "girl") {
     week: { id: isoWeek(new Date()), stars: 0 },
     remote: null,
     seenStory: false,
+    seenPlanets: {},
+    seenKingdoms: {},
+    fructaraOpen: false,
+    levelMap: "kingdoms-v1",
   };
 }
 
 export const RANKS = [
   { id: "explorer", name: "Math Explorer", next: "Earn 12 stars to become a Number Knight." },
-  { id: "knight", name: "Number Knight", next: "Earn 8 stars on Fructara to become a Fraction Hero." },
-  { id: "hero", name: "Fraction Hero", next: "Clear both worlds and answer 40 questions to become a Math Champion." },
+  { id: "knight", name: "Number Knight", next: "Finish every Sugarnova kingdom to become a Fraction Hero." },
+  { id: "hero", name: "Fraction Hero", next: "Clear Sugarnova and Fructara and answer 40 questions to become a Math Champion." },
   { id: "champion", name: "Math Champion", next: "You reached the top rank. Keep your streak glowing!" },
 ];
 
