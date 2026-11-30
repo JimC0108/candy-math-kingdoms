@@ -292,27 +292,54 @@ button:disabled { cursor: default; }
   position: fixed;
   left: 0; right: 0; bottom: 0;
   display: flex;
-  gap: 6px;
+  gap: 8px;
   justify-content: center;
   align-items: center;
   height: var(--dock-h);
   box-sizing: border-box;
-  padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
-  background: rgba(255,255,255,.92);
-  box-shadow: 0 -4px 0 rgba(243, 198, 228, .8);
+  padding: 10px 10px calc(10px + env(safe-area-inset-bottom));
   z-index: 20;
+  background:
+    radial-gradient(circle at 8% 35%, #ff7eb3 0 3px, transparent 4px),
+    radial-gradient(circle at 18% 70%, #7ad7ff 0 2.5px, transparent 3.5px),
+    radial-gradient(circle at 28% 28%, #ffe66b 0 3px, transparent 4px),
+    radial-gradient(circle at 40% 78%, #b388ff 0 2.5px, transparent 3.5px),
+    radial-gradient(circle at 55% 32%, #7CFFB2 0 3px, transparent 4px),
+    radial-gradient(circle at 68% 72%, #ff7eb3 0 2.5px, transparent 3.5px),
+    radial-gradient(circle at 80% 30%, #ffe66b 0 3px, transparent 4px),
+    radial-gradient(circle at 92% 68%, #7ad7ff 0 2.5px, transparent 3.5px),
+    linear-gradient(180deg, #fffdfa 0%, #ffe6f3 100%);
+  border-radius: 28px 28px 0 0;
+  box-shadow: 0 -8px 18px rgba(90, 40, 120, .14), inset 0 3px 0 rgba(255,255,255,.95);
+  overflow: hidden;
 }
 .dock button {
+  position: relative;
   flex: 1;
   max-width: 140px;
-  border: 0;
-  border-radius: 16px;
+  border: 3px solid #fff;
+  border-radius: 999px;
   background: #f7e9ff;
-  color: var(--ink);
-  font-weight: 700;
-  padding: 8px 4px;
+  color: #5a2a86;
+  font-weight: 800;
+  padding: 10px 4px;
+  box-shadow: 0 5px 0 rgba(90, 40, 120, .16), inset 0 3px 0 rgba(255,255,255,.75);
 }
-.dock button.active { background: linear-gradient(180deg, #ff9ec8, #ff4f9a); color: white; }
+.dock button:nth-child(1) { background: linear-gradient(180deg, #f0d6ff, #c07aff); }
+.dock button:nth-child(2) { background: linear-gradient(180deg, #c6ffe8, #3ee0a8); }
+.dock button:nth-child(3) { background: linear-gradient(180deg, #ffd0e8, #ff6eb4); }
+.dock button.active { color: #5a2a86; }
+.dock button:nth-child(1)::after,
+.dock button:nth-child(3)::after {
+  position: absolute;
+  font-size: 11px;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  line-height: 1;
+}
+.dock button:nth-child(1)::after { content: "✦"; color: #7a3cff; }
+.dock button:nth-child(3)::after { content: "♡"; color: #fff; }
 
 .login, .greet, .sheet {
   max-width: 520px;
@@ -835,11 +862,61 @@ input[type="text"], input[type="password"], .draft {
   background-color: #2a1440;
   background-size: cover;
   background-position: center;
+  padding-bottom: calc(var(--dock-h) + 20px);
 }
 .sky.kingdoms-sky .sheet {
   background: rgba(255, 248, 253, .78);
   backdrop-filter: blur(8px);
   box-shadow: 0 10px 0 rgba(40, 16, 60, .16);
+}
+.sky.kingdoms-sky .kingdoms-panel {
+  background: linear-gradient(180deg, rgba(255,252,255,.86), rgba(255,240,250,.76));
+  border: 2px solid rgba(255,255,255,.8);
+  backdrop-filter: blur(14px);
+}
+.sky.kingdoms-sky .kingdoms-panel.world-2 {
+  background: linear-gradient(180deg, rgba(255,252,240,.88), rgba(232,255,230,.76));
+}
+.kingdoms-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 108px;
+  gap: 6px 10px;
+  align-items: start;
+  margin-bottom: 12px;
+}
+.kingdoms-head-copy h1 {
+  margin: 0 0 6px;
+  font-size: 34px;
+  line-height: 1.05;
+  color: #6b2bb8;
+  letter-spacing: -0.02em;
+}
+.kingdoms-panel.world-2 .kingdoms-head-copy h1 { color: #2f7a3e; }
+.kingdoms-star { color: #ffcd3c; font-size: 0.7em; vertical-align: middle; }
+.kingdoms-head-copy p { margin: 0 0 12px; font-weight: 600; color: #5a3874; }
+.story-pill {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  border: 0;
+  border-radius: 999px;
+  padding: 8px 8px 8px 16px;
+  background: linear-gradient(180deg, #ffe36a, #ffb703);
+  color: #6a3d08;
+  font-weight: 800;
+  box-shadow: 0 4px 0 #d59200, inset 0 2px 0 rgba(255,255,255,.7);
+}
+.play-dot {
+  margin-left: auto;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(180deg, #fff6c8, #ffe08a);
+  color: #6a3d08;
+  font-size: 13px;
+  box-shadow: inset 0 1px 0 #fff, 0 1px 2px rgba(120,70,0,.2);
 }
 .story {
   min-height: calc(100dvh - var(--dock-h) - 36px);
@@ -916,37 +993,150 @@ input[type="text"], input[type="password"], .draft {
   .node { width: 54px; height: 54px; margin: -27px 0 0 -27px; font-size: 22px; }
   .prompt { font-size: 18px; }
 }
-.kingdom-list { display: grid; gap: 8px; margin-top: 10px; }
+.kingdom-list { display: grid; gap: 12px; margin-top: 4px; padding-bottom: 8px; }
 .kingdom-card {
-  display: flex;
-  gap: 10px;
+  position: relative;
+  display: grid;
+  grid-template-columns: 68px minmax(0, 1fr) 42px;
+  gap: 8px;
   align-items: center;
   width: 100%;
   text-align: left;
-  background: rgba(255, 255, 255, .82);
-  border: 3px solid rgba(243, 212, 234, .7);
-  border-radius: 18px;
-  padding: 8px 10px;
-  backdrop-filter: blur(6px);
+  border: 4px solid #fff;
+  border-radius: 24px;
+  padding: 8px 8px 8px 6px;
+  box-shadow: 0 8px 16px rgba(90, 30, 110, .18), inset 0 3px 0 rgba(255,255,255,.85);
+  overflow: hidden;
   animation: kingdom-pop .45s ease both;
   animation-delay: calc(var(--i, 0) * 55ms);
+  color: #4a2278;
 }
-.kingdom-card.locked { filter: grayscale(.45); }
+.kingdom-card::after {
+  content: "";
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  top: 0;
+  height: 46%;
+  border-radius: 22px 22px 80% 80%;
+  background: linear-gradient(180deg, rgba(255,255,255,.7), transparent);
+  pointer-events: none;
+  z-index: 1;
+}
+.kingdom-card.tone-0 { background: linear-gradient(180deg, #ffd0ea, #ff5eb0); }
+.kingdom-card.tone-1 { background: linear-gradient(180deg, #c9ffe8, #2ee0a0); }
+.kingdom-card.tone-2 { background: linear-gradient(180deg, #ead7ff, #b06bff); }
+.kingdom-card.tone-0 .k-go { background: linear-gradient(180deg, #ff9ad0, #ff2f96); }
+.kingdom-card.tone-1 .k-go { background: linear-gradient(180deg, #7cf0c4, #12b87a); }
+.kingdom-card.tone-2 .k-go { background: linear-gradient(180deg, #d4b0ff, #8a3dff); }
+.world-2 .kingdom-card.tone-0 { background: linear-gradient(180deg, #ffe0b8, #ff8a2a); }
+.world-2 .kingdom-card.tone-1 { background: linear-gradient(180deg, #e8ff9a, #9ad60a); }
+.world-2 .kingdom-card.tone-2 { background: linear-gradient(180deg, #fff4a0, #ffd000); }
+.world-2 .kingdom-card.tone-0 .k-go { background: linear-gradient(180deg, #ffc078, #ff7a12); }
+.world-2 .kingdom-card.tone-1 .k-go { background: linear-gradient(180deg, #c4f04a, #6aa800); }
+.world-2 .kingdom-card.tone-2 .k-go { background: linear-gradient(180deg, #ffe36a, #f0b400); }
 @keyframes kingdom-pop {
   from { opacity: 0; transform: translateY(12px) scale(.96); }
   to { opacity: 1; transform: none; }
 }
-.k-num {
-  width: 36px;
-  height: 36px;
+@keyframes kawaii-bounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+@keyframes kawaii-wiggle {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-10deg); }
+  75% { transform: rotate(10deg); }
+}
+.kingdom-card.is-current .k-icon { animation: kawaii-bounce 2.2s ease-in-out infinite; }
+.kingdom-card.is-current .k-go { animation: kawaii-wiggle 2.2s ease-in-out infinite; }
+.k-sprinkles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+.k-sprinkles i {
+  position: absolute;
+  font-style: normal;
+  font-size: 13px;
+  opacity: .95;
+  color: #fff38a;
+  text-shadow: 0 1px 0 rgba(80, 20, 80, .25);
+}
+.k-sprinkles i:nth-child(1) { top: 6px; left: 20%; }
+.k-sprinkles i:nth-child(2) { top: 8px; right: 26%; color: #ff4f9a; }
+.k-sprinkles i:nth-child(3) { bottom: 7px; left: 46%; }
+.k-sprinkles i:nth-child(4) { bottom: 9px; right: 16%; color: #ff4f9a; }
+.k-sprinkles i:nth-child(5) { top: 42%; left: 8%; font-size: 8px; }
+.kingdom-card.tone-1 .k-sprinkles i:nth-child(2),
+.kingdom-card.tone-1 .k-sprinkles i:nth-child(4) { color: #0a9a60; }
+.kingdom-card.tone-2 .k-sprinkles i:nth-child(2),
+.kingdom-card.tone-2 .k-sprinkles i:nth-child(4) { color: #6b2bb8; }
+.world-2 .kingdom-card.tone-0 .k-sprinkles i:nth-child(2),
+.world-2 .kingdom-card.tone-0 .k-sprinkles i:nth-child(4) { color: #e06000; }
+.world-2 .kingdom-card.tone-1 .k-sprinkles i:nth-child(2),
+.world-2 .kingdom-card.tone-1 .k-sprinkles i:nth-child(4) { color: #4a8000; }
+.world-2 .kingdom-card.tone-2 .k-sprinkles i:nth-child(2),
+.world-2 .kingdom-card.tone-2 .k-sprinkles i:nth-child(4) { color: #c49000; }
+.k-icon {
+  position: relative;
+  z-index: 3;
+  width: 64px;
+  height: 64px;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.k-icon .kawaii-icon { display: block; filter: drop-shadow(0 3px 2px rgba(80, 20, 80, .22)); }
+.k-badge {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 5px;
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: #efe4ff;
-  font-weight: 700;
-  flex: none;
+  font-size: 13px;
+  font-weight: 800;
+  color: #fff;
+  border: 3px solid #fff;
+  box-shadow: 0 2px 5px rgba(80, 20, 80, .3);
+  z-index: 4;
 }
-.kingdom-card small { display: block; font-weight: 600; }
+.k-badge.num { background: linear-gradient(180deg, #ff8ec4, #ff2f96); }
+.k-badge.lock { background: linear-gradient(180deg, #ffe38a, #f0b429); }
+.k-copy { position: relative; z-index: 3; min-width: 0; }
+.k-copy strong { display: block; font-size: 18px; color: #3d1a6e; }
+.k-copy small { display: block; font-weight: 700; font-size: 12px; line-height: 1.25; color: #5a3874; }
+.k-go {
+  position: relative;
+  z-index: 3;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 3px solid #fff;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: 0 3px 0 rgba(60, 20, 80, .2), inset 0 2px 0 rgba(255,255,255,.55);
+  justify-self: end;
+}
+.kingdoms-mascot {
+  width: 114px;
+  height: 114px;
+  justify-self: end;
+  display: grid;
+  place-items: center;
+  filter: drop-shadow(0 6px 6px rgba(80, 20, 80, .2));
+}
+.kingdoms-mascot .kawaii-icon { width: 114px; height: 114px; }
+
 .win-actions { display: grid; gap: 8px; margin: 8px 0 12px; }
 .win-row { display: flex; gap: 8px; }
 .win-row .btn { flex: 1; margin-top: 0; }

@@ -340,21 +340,187 @@ function finishTale() {
   go("kingdoms");
 }
 
+function kawaiiFace() {
+  return `<ellipse cx="22" cy="38" rx="5" ry="3" fill="#ff7eab"/>
+    <ellipse cx="42" cy="38" rx="5" ry="3" fill="#ff7eab"/>
+    <ellipse cx="23.8" cy="31.6" rx="3.7" ry="4.4" fill="#2b1548"/>
+    <ellipse cx="40.2" cy="31.6" rx="3.7" ry="4.4" fill="#2b1548"/>
+    <ellipse cx="25.2" cy="30" rx="1.35" ry="1.55" fill="#fff"/>
+    <ellipse cx="41.6" cy="30" rx="1.35" ry="1.55" fill="#fff"/>
+    <path d="M26.5 42.2c2.8 4.2 8.2 4.2 11 0" fill="none" stroke="#2b1548" stroke-width="2.1" stroke-linecap="round"/>`;
+}
+
+function kawaiiSvg(id, size, body) {
+  return `<svg class="kawaii-icon" viewBox="0 0 64 64" width="${size}" height="${size}" aria-hidden="true">${body}${kawaiiFace()}</svg>`;
+}
+
+function candySprinkles(extra = "") {
+  return `${extra}
+    <rect x="16" y="22" width="6.5" height="2.4" rx="1.2" fill="#7ad7ff" transform="rotate(-38 19 23)"/>
+    <rect x="41" y="20" width="6.2" height="2.4" rx="1.2" fill="#ffe66b" transform="rotate(32 44 21)"/>
+    <rect x="44" y="40" width="6" height="2.3" rx="1.2" fill="#b388ff" transform="rotate(-22 47 41)"/>
+    <rect x="14" y="42" width="5.5" height="2.2" rx="1.1" fill="#7CFFB2" transform="rotate(18 17 43)"/>
+    <circle cx="20" cy="36" r="1.6" fill="#fff"/>
+    <circle cx="46" cy="32" r="1.5" fill="#ff7eb3"/>
+    <path d="M18 28c1.1-1.6 3.2-1.6 4.2 0-1.3.4-2.2.4-4.2 0z" fill="#ff5ea8"/>
+    <path d="M47 46c1-1.4 2.8-1.4 3.8 0-1.2.4-2 .4-3.8 0z" fill="#fff"/>
+    <path d="M38 18l1.6 3.2 3.4.2-2.6 2.2.8 3.3L38 25.2l-3.2 1.7.8-3.3-2.6-2.2 3.4-.2z" fill="#ffe66b"/>`;
+}
+
+function candyKawaii(n, size) {
+  const id = `ck-${n}-${size}`;
+  const kind = (n - 1) % 6;
+  if (kind === 0) {
+    return kawaiiSvg(id, size, `<defs><radialGradient id="${id}g" cx=".32" cy=".28"><stop offset="0" stop-color="#ffe0f2"/><stop offset=".55" stop-color="#ff6eb8"/><stop offset="1" stop-color="#ff2f8a"/></radialGradient></defs>
+      <circle cx="32" cy="36" r="22.5" fill="url(#${id}g)"/>
+      <ellipse cx="24" cy="26" rx="10" ry="7" fill="#fff" opacity=".55"/>
+      <path d="M18 22c6-8 22-8 28 1-8 4-20 3-28-1z" fill="#fff6fb" opacity=".9"/>
+      <path d="M22 18c5-4 16-4 20 2-7 2-14 1-20-2z" fill="#fff"/>
+      ${candySprinkles()}
+      <ellipse cx="32" cy="12.5" rx="8.2" ry="9.2" fill="#ff2d62"/>
+      <path d="M27.5 11.2l1.3 2.6 1.4-2.4" fill="none" stroke="#ffe27a" stroke-width="1.1" stroke-linecap="round"/>
+      <path d="M32.8 9.8l.7 2.4" fill="none" stroke="#ffe27a" stroke-width="1.1" stroke-linecap="round"/>
+      <path d="M22.5 11c4.5-2.2 8-7.6 9.5-11 1.6 3.6 5 8.6 9.6 11-6.2-1-13-1-19.1 0z" fill="#2fd36a"/>
+      <path d="M28 8.5c1.4-3.2 4-5.5 4-5.5s2.4 2.4 4 5.6c-2.6-.6-5.4-.6-8 0z" fill="#22b85a"/>
+      <ellipse cx="29" cy="9.5" rx="1.4" ry="1" fill="#fff" opacity=".45"/>`);
+  }
+  if (kind === 1) {
+    return kawaiiSvg(id, size, `<defs><radialGradient id="${id}g" cx=".32" cy=".28"><stop offset="0" stop-color="#e6fff8"/><stop offset="1" stop-color="#12c8c4"/></radialGradient></defs>
+      <ellipse cx="32" cy="40" rx="29" ry="9" fill="none" stroke="#ff8ad0" stroke-width="5.5"/>
+      <circle cx="32" cy="34" r="20.5" fill="url(#${id}g)"/>
+      <ellipse cx="24" cy="25" rx="9" ry="6" fill="#fff" opacity=".55"/>
+      <ellipse cx="32" cy="38" rx="26" ry="7.2" fill="none" stroke="#ffc4ec" stroke-width="3.2"/>
+      <path d="M8 38l2.2 4.4 4.6.3-3.6 3 .9 4.4L8 47.5 4 50.1l.9-4.4-3.6-3 4.6-.3z" fill="#ffe66b"/>
+      <path d="M52 36l1.8 3.6 3.8.2-3 2.5.8 3.6L52 43.8l-3.4 2.1.8-3.6-3-2.5 3.8-.2z" fill="#fff"/>
+      ${candySprinkles(`<circle cx="44" cy="24" r="1.7" fill="#ffe66b"/><circle cx="19" cy="44" r="1.6" fill="#ff7eb3"/>`)}`);
+  }
+  if (kind === 2) {
+    return kawaiiSvg(id, size, `<defs><radialGradient id="${id}g" cx=".32" cy=".28"><stop offset="0" stop-color="#f8ecff"/><stop offset="1" stop-color="#b25cff"/></radialGradient></defs>
+      <circle cx="32" cy="34" r="21.5" fill="url(#${id}g)"/>
+      <path d="M32 14c8 0 16 4 18 12-6-4-14-4-20 0 2-5 1-9 2-12z" fill="#fff4a8"/>
+      <path d="M14 30c8-16 24-16 32 2-10 3-22 1-32-2z" fill="#ffe27a"/>
+      <path d="M18 36c10 14 22 12 28-2-10 4-20 2-28 2z" fill="#fff7c4" opacity=".85"/>
+      <path d="M20 22c12-8 24 2 22 16" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" opacity=".55"/>
+      <ellipse cx="24" cy="24" rx="8" ry="5.5" fill="#fff" opacity=".45"/>
+      <circle cx="18" cy="42" r="1.6" fill="#ff7eb3"/><circle cx="46" cy="22" r="1.5" fill="#7CFFB2"/>`);
+  }
+  if (kind === 3) {
+    return kawaiiSvg(id, size, `<defs><radialGradient id="${id}g" cx=".32" cy=".28"><stop offset="0" stop-color="#ffe4f0"/><stop offset="1" stop-color="#ff5aa8"/></radialGradient></defs>
+      <circle cx="32" cy="34" r="21.5" fill="url(#${id}g)"/>
+      <circle cx="32" cy="28" r="7.2" fill="#fff3c8"/>
+      <circle cx="32" cy="28" r="3.4" fill="#ffd6e8"/>
+      <ellipse cx="23" cy="24" rx="8" ry="5" fill="#fff" opacity=".5"/>
+      ${candySprinkles(`<path d="M44 44c1.2-1.7 3.4-1.7 4.6 0-1.4.4-2.4.4-4.6 0z" fill="#ff4f9a"/>`)}`);
+  }
+  if (kind === 4) {
+    return kawaiiSvg(id, size, `<defs><linearGradient id="${id}g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6b8"/><stop offset=".42" stop-color="#ffd24a"/><stop offset=".5" stop-color="#ff8ec8"/><stop offset=".58" stop-color="#ffd24a"/><stop offset="1" stop-color="#ffe08a"/></linearGradient></defs>
+      <ellipse cx="32" cy="36" rx="23" ry="8.5" fill="#ff9ad0"/>
+      <ellipse cx="32" cy="42" rx="22" ry="14" fill="#ffd45a"/>
+      <ellipse cx="32" cy="26" rx="22" ry="14" fill="#ffe36a"/>
+      <ellipse cx="32" cy="34" rx="22.5" ry="5.2" fill="#ff8ec4"/>
+      <ellipse cx="24" cy="22" rx="9" ry="6" fill="#fff" opacity=".55"/>
+      <circle cx="18" cy="40" r="1.5" fill="#ff5ea8"/><circle cx="46" cy="22" r="1.5" fill="#fff"/>`);
+  }
+  return kawaiiSvg(id, size, `<defs><radialGradient id="${id}g" cx=".32" cy=".28"><stop offset="0" stop-color="#e8fbff"/><stop offset="1" stop-color="#2ec8ff"/></radialGradient></defs>
+    <ellipse cx="32" cy="40" rx="28.5" ry="8.5" fill="none" stroke="#c9a0ff" stroke-width="5.5"/>
+    <circle cx="32" cy="34" r="20.5" fill="url(#${id}g)"/>
+    <ellipse cx="24" cy="25" rx="9" ry="6" fill="#fff" opacity=".55"/>
+    <ellipse cx="32" cy="38" rx="25.5" ry="7" fill="none" stroke="#e4d0ff" stroke-width="3"/>
+    <path d="M7 40l2 4 4.2.2-3.2 2.8.8 4L7 48.4l-3.8 2.6.8-4-3.2-2.8 4.2-.2z" fill="#ffe66b"/>
+    ${candySprinkles(`<circle cx="46" cy="24" r="1.7" fill="#ff7eb3"/>`)}`);
+}
+
+function fruitKawaii(n, size) {
+  const id = `fk-${n}-${size}`;
+  const kind = (n - 1) % 6;
+  if (kind === 0) {
+    return kawaiiSvg(id, size, `<path d="M32 13c12.5 0 21 11.5 21 24.5C53 51 43.5 58 32 58S11 51 11 37.5C11 24.5 19.5 13 32 13z" fill="#ff2d55"/>
+      <path d="M21 20c6 2.5 10.5 2.5 18 0-2.4 9-7 13-9 13s-6.4-4-9-13z" fill="#ff6f88"/>
+      <ellipse cx="26" cy="24" rx="7" ry="4.5" fill="#fff" opacity=".4"/>
+      <circle cx="22" cy="28" r="1.15" fill="#fff27a"/><circle cx="40" cy="24" r="1.1" fill="#fff27a"/>
+      <circle cx="18" cy="40" r="1.1" fill="#fff27a"/><circle cx="46" cy="38" r="1.15" fill="#fff27a"/>
+      <circle cx="28" cy="48" r="1.05" fill="#fff27a"/><circle cx="38" cy="46" r="1.1" fill="#fff27a"/>
+      <path d="M22 12c5-2.4 8.6-8 10-12 1.6 4 5.4 9.4 10.2 12-6.4-1.2-13.6-1.2-20.2 0z" fill="#2fd36a"/>
+      <path d="M28 8.6c1.5-3.2 4-5.6 4-5.6s2.5 2.5 4 5.7c-2.6-.7-5.4-.7-8 0z" fill="#22b85a"/>`);
+  }
+  if (kind === 1) {
+    return kawaiiSvg(id, size, `<defs><radialGradient id="${id}g" cx=".32" cy=".28"><stop offset="0" stop-color="#ffe7b0"/><stop offset="1" stop-color="#ff8a00"/></radialGradient></defs>
+      <circle cx="32" cy="35" r="21.5" fill="url(#${id}g)"/>
+      <path d="M32 16.5c3 6 3 16 0 26" fill="none" stroke="#ffc266" stroke-width="1.6" opacity=".7"/>
+      <path d="M24 20c6 5 10 14 8 26" fill="none" stroke="#ffc266" stroke-width="1.4" opacity=".45"/>
+      <path d="M40 20c-6 5-8 14-6 25" fill="none" stroke="#ffc266" stroke-width="1.4" opacity=".45"/>
+      <ellipse cx="24" cy="25" rx="8" ry="5.5" fill="#fff" opacity=".45"/>
+      <path d="M40 11c7 1.4 9.5 7 8 11.5-7.2-2.4-10.5-7-8-11.5z" fill="#2fd36a"/>
+      <path d="M41 10c1 4 1 7 0 9" fill="none" stroke="#1a8a40" stroke-width="1.6" stroke-linecap="round"/>`);
+  }
+  if (kind === 2) {
+    return kawaiiSvg(id, size, `<defs><radialGradient id="${id}g" cx=".32" cy=".28"><stop offset="0" stop-color="#fff9c2"/><stop offset="1" stop-color="#ffcc00"/></radialGradient></defs>
+      <ellipse cx="32" cy="35" rx="18.5" ry="22.5" fill="url(#${id}g)"/>
+      <path d="M32 13v-6" stroke="#2fd36a" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="M32 9.5c5 2.4 8.5 1.2 10-1.6-4 .2-7.2-1-10 1.6z" fill="#2fd36a"/>
+      <ellipse cx="24" cy="24" rx="7" ry="5" fill="#fff" opacity=".5"/>
+      <path d="M18 28c-1.2 4-1 9 0 13" fill="none" stroke="#ffe066" stroke-width="2" opacity=".6"/>`);
+  }
+  if (kind === 3) {
+    return kawaiiSvg(id, size, `<circle cx="22" cy="23" r="9.5" fill="#9b4dff"/><circle cx="43" cy="23" r="9.5" fill="#7a30f0"/>
+      <circle cx="14" cy="36" r="9.8" fill="#8a3cf0"/><circle cx="50" cy="36" r="9.8" fill="#c075ff"/>
+      <circle cx="24" cy="46" r="9" fill="#7c34e0"/><circle cx="41" cy="46" r="9" fill="#a24dff"/>
+      <circle cx="32" cy="36" r="15.5" fill="#b056ff"/>
+      <ellipse cx="26" cy="28" rx="6" ry="4" fill="#fff" opacity=".4"/>
+      <path d="M32 16c0-8 5-11 9.5-10" fill="none" stroke="#2fd36a" stroke-width="3.2" stroke-linecap="round"/>`);
+  }
+  if (kind === 4) {
+    return kawaiiSvg(id, size, `<path d="M12 22l20-14 20 14v22c0 12-9 20-20 20S12 56 12 44z" fill="#2fd36a"/>
+      <path d="M16 24l16-11 16 11v20c0 10-7.2 16-16 16S16 54 16 44z" fill="#ff446c"/>
+      <circle cx="24" cy="30" r="1.4" fill="#1a3d12"/><circle cx="36" cy="26" r="1.3" fill="#1a3d12"/>
+      <circle cx="40" cy="40" r="1.3" fill="#1a3d12"/><circle cx="22" cy="42" r="1.2" fill="#1a3d12"/>
+      <circle cx="32" cy="36" r="1.2" fill="#1a3d12"/>
+      <ellipse cx="24" cy="26" rx="6" ry="4" fill="#fff" opacity=".35"/>`);
+  }
+  return kawaiiSvg(id, size, `<defs><radialGradient id="${id}g" cx=".38" cy=".3"><stop offset="0" stop-color="#ffe0d0"/><stop offset="1" stop-color="#ff7a48"/></radialGradient></defs>
+    <circle cx="32" cy="36" r="20.5" fill="url(#${id}g)"/>
+    <path d="M32 18c-2 10-2 18 0 28" fill="none" stroke="#ff9a70" stroke-width="2" opacity=".55"/>
+    <path d="M40 14c7.5 2 10 9 7.5 13.5-8-3.2-11.5-8.5-7.5-13.5z" fill="#2fd36a"/>
+    <ellipse cx="25" cy="28" rx="7" ry="5" fill="#fff" opacity=".45"/>
+    <circle cx="46" cy="22" r="6" fill="#ff4f68"/>
+    <circle cx="47.5" cy="20.5" r="2" fill="#fff" opacity=".4"/>`);
+}
+
+function kawaiiMascot(world) {
+  return world === 2 ? fruitKawaii(2, 112) : candyKawaii(1, 112);
+}
+
 function kingdomsHTML() {
   const profile = S.profile;
   const world = worldById(S.world);
-  const cards = kingdomsIn(S.world).map((kingdom) => {
+  const list = kingdomsIn(S.world);
+  const currentId = (list.find((kingdom) => kingdomOpen(profile, kingdom) && levelsInKingdom(kingdom.id).filter((level) => profile.levels[level.id]?.stars > 0).length < 10)
+    || [...list].reverse().find((kingdom) => kingdomOpen(profile, kingdom)) || list[0]).id;
+  const iconFor = world.id === 2 ? fruitKawaii : candyKawaii;
+  const cards = list.map((kingdom) => {
     const open = kingdomOpen(profile, kingdom);
     const done = levelsInKingdom(kingdom.id).filter((level) => profile.levels[level.id]?.stars > 0).length;
-    return `<button class="kingdom-card ${open ? "" : "locked"}" type="button" data-action="pick-kingdom" data-id="${kingdom.id}" style="--i:${kingdom.n - 1}">
-      <span class="k-num">${open ? kingdom.n : "🔒"}</span>
-      <span><strong>${esc(kingdom.name)}</strong><small>${open ? `${done} / 10 levels` : "Locked"} · ${esc(kingdom.lesson)}</small></span>
+    const status = open ? `${done} / 10 levels` : "Locked";
+    const current = kingdom.id === currentId;
+    const badge = open
+      ? `<span class="k-badge num">${kingdom.n}</span>`
+      : `<span class="k-badge lock" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><path fill="#5a2800" d="M8 10.2V7.2a4 4 0 1 1 8 0v3h2.2v11.2H5.8V10.2Zm2.3-3a1.7 1.7 0 1 1 3.4 0v3H10.3Z"/><circle cx="12" cy="16.2" r="1.5" fill="#ffe08a"/></svg></span>`;
+    return `<button class="kingdom-card tone-${(kingdom.n - 1) % 3} ${open ? "" : "locked"}${current ? " is-current" : ""}" type="button" data-action="pick-kingdom" data-id="${kingdom.id}" style="--i:${kingdom.n - 1}">
+      <span class="k-sprinkles" aria-hidden="true"><i>✦</i><i>♡</i><i>✦</i><i>♡</i><i>✦</i></span>
+      <span class="k-icon">${iconFor(kingdom.n, 58)}${badge}</span>
+      <span class="k-copy"><strong>${esc(kingdom.name)}</strong><small>${status} · ${esc(kingdom.lesson)}</small></span>
+      <span class="k-go" aria-hidden="true">›</span>
     </button>`;
   }).join("");
-  return `${topbar()}<section class="sheet">
-    <h1>${esc(world.name)}</h1>
-    <p>${esc(world.tagline)}. Only kingdom 1 starts open. Finish all 10 levels to unlock the next kingdom.</p>
-    <button class="btn gold" type="button" data-action="planet-story">Watch planet story</button>
+  return `${topbar()}<section class="sheet kingdoms-panel world-${world.id}">
+    <div class="kingdoms-head">
+      <div class="kingdoms-head-copy">
+        <h1>${esc(world.name)} <span class="kingdoms-star" aria-hidden="true">★</span></h1>
+        <p>${esc(world.tagline)}. Only kingdom 1 starts open. Finish all 10 levels to unlock the next kingdom.</p>
+        <button class="story-pill" type="button" data-action="planet-story">Watch planet story <span class="play-dot" aria-hidden="true">▶</span></button>
+      </div>
+      <span class="kingdoms-mascot">${kawaiiMascot(world.id)}</span>
+    </div>
     <div class="kingdom-list">${cards}</div>
   </section>${dock("planets")}`;
 }
