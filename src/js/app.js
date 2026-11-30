@@ -271,6 +271,7 @@ function reducedMotion() {
 }
 
 function zoomPlanetThen(button, done) {
+  audio.zoom();
   if (!button || reducedMotion()) {
     done();
     return;
@@ -730,8 +731,8 @@ async function playResult(result) {
     syncBoard(result.swappedGrid);
     await wait(170);
   }
-  for (const phase of result.phases || []) {
-    audio.match(phase.clearIds.length);
+  for (const [combo, phase] of (result.phases || []).entries()) {
+    audio.match(phase.clearIds.length, combo + 1);
     syncBoard(phase.grid);
     await wait(210);
   }
@@ -931,6 +932,7 @@ function onWin() {
   const level = S.run.level;
   const stars = starsFor(level, S.run.state);
   const reward = grantLevel(S.profile, level, stars, S.run.state.score);
+  audio.star(stars);
   S.celebrate = { ...reward, level, score: S.run.state.score };
   S.question = null;
   S.run = null;

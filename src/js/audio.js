@@ -12,18 +12,24 @@ export function createAudio() {
   let ctx = null;
   let muted = loadMuted();
 
-  function unlock() {
-    if (!ctx) ctx = new AudioContext();
-    if (ctx.state === "suspended") ctx.resume();
+  function AudioCtx() {
+    const Ctor = window.AudioContext || window.webkitAudioContext;
+    return Ctor ? new Ctor() : null;
   }
 
-  function tone(freq, dur, type = "sine", gain = 0.05, delay = 0) {
+  function unlock() {
+    if (!ctx) ctx = AudioCtx();
+    if (ctx && ctx.state === "suspended") ctx.resume();
+  }
+
+  function tone(freq, dur, type = "sine", gain = 0.04, delay = 0, slide) {
     if (muted || !ctx) return;
     const t = ctx.currentTime + delay;
     const osc = ctx.createOscillator();
     const amp = ctx.createGain();
     osc.type = type;
-    osc.frequency.value = freq;
+    osc.frequency.setValueAtTime(freq, t);
+    if (slide) osc.frequency.exponentialRampToValueAtTime(Math.max(1, slide), t + dur);
     amp.gain.setValueAtTime(gain, t);
     amp.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     osc.connect(amp);
@@ -47,29 +53,44 @@ export function createAudio() {
     },
     unlock,
     tap() {
-      tone(540, 0.06, "triangle", 0.04);
+      tone(720, 0.05, "triangle", 0.03);
     },
     swap() {
-      tone(420, 0.05, "sine", 0.03);
-      tone(620, 0.07, "sine", 0.03, 0.04);
+      tone(480, 0.07, "sine", 0.028, 0, 620);
+      tone(640, 0.08, "sine", 0.028, 0.05, 820);
     },
-    match(size = 3) {
-      tone(523, 0.08, "triangle", 0.05);
-      tone(659, 0.1, "triangle", 0.05, 0.06);
-      if (size > 3) tone(784, 0.12, "triangle", 0.05, 0.12);
+    match(size = 3, combo = 1) {
+      const step = Math.min(5, Math.max(1, combo)) - 1;
+      const start = 523 * (2 ** (step / 12));
+      const notes = [start, start * (5 / 4), start * 1.5];
+      if (size > 3) notes.push(start * 2);
+      notes.forEach((f, i) => tone(f, 0.1 + i * 0.02, "triangle", 0.04, i * 0.055));
     },
     good() {
-      [523, 659, 784].forEach((f, i) => tone(f, 0.12, "triangle", 0.05, i * 0.07));
+      tone(784, 0.11, "triangle", 0.045);
+      tone(1046, 0.16, "sine", 0.04, 0.1);
     },
     bad() {
-      tone(196, 0.18, "sawtooth", 0.03);
-      tone(146, 0.22, "triangle", 0.04, 0.08);
+      tone(280, 0.16, "sine", 0.03, 0, 200);
     },
     win() {
-      [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.16, "triangle", 0.05, i * 0.09));
+      [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.14, "triangle", 0.04, i * 0.1));
     },
     lose() {
-      [392, 349, 294].forEach((f, i) => tone(f, 0.16, "sine", 0.04, i * 0.1));
+      [392, 330, 262].forEach((f, i) => tone(f, 0.14, "sine", 0.03, i * 0.1));
+    },
+    star(count = 1) {
+      const n = Math.max(1, Math.min(3, count));
+      for (let i = 0; i < n; i++) {
+        const t = 0.08 + i * 0.12;
+        tone(1319, 0.08, "sine", 0.03, t);
+        tone(1760, 0.1, "triangle", 0.025, t + 0.04);
+      }
+    },
+    zoom() {
+      tone(520, 0.28, "sine", 0.025, 0, 180);
+      tone(1175, 0.1, "triangle", 0.03, 0.16);
+      tone(1568, 0.12, "sine", 0.024, 0.24);
     },
   };
 }
