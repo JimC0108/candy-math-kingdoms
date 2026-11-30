@@ -183,6 +183,14 @@ function push(entry) {
   questions.push(entry);
 }
 
+
+function ordinal(k) {
+  const n = Number(k);
+  const v = n % 100;
+  const suffix = v >= 11 && v <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] || "th");
+  return `${n}${suffix}`;
+}
+
 function intChoices(n) {
   const deltas = [10, -10, 100, -100, 1000, -1000, 9, -9, 20, -20, 2, -1, 50, -50];
   const out = [n];
@@ -1133,7 +1141,7 @@ function factorList(n) {
   [10, 10],
 ].forEach(([n, k], i) => {
   const answer = n * k;
-  addCalc("multiples", "easy", { op: "nth-multiple", n, k }, `What is the ${k}${k === 1 ? "st" : k === 2 ? "nd" : k === 3 ? "rd" : "th"} multiple of ${n}?`, answer, `The ${k}th multiple of ${n} is ${n} × ${k} = ${answer}.`, i % 2 === 0 ? "numeric" : "mc", i % 2 === 0 ? null : intChoices(answer), "integer");
+  addCalc("multiples", "easy", { op: "nth-multiple", n, k }, `What is the ${ordinal(k)} multiple of ${n}?`, answer, `The ${ordinal(k)} multiple of ${n} is ${n} × ${k} = ${answer}.`, i % 2 === 0 ? "numeric" : "mc", i % 2 === 0 ? null : intChoices(answer), "integer");
 });
 
 [
@@ -1161,6 +1169,390 @@ function factorList(n) {
   const wrong = [list.map((v) => v + 1).join(", "), list.slice(1).concat(n * 5).join(", "), [n, n * 2, n * 4, n * 5].join(", ")];
   addCalc("multiples", "medium", { op: "multiple-list", n, k: 4 }, `Which list shows the first 4 multiples of ${n}?`, answer, `Multiply ${n} by 1, 2, 3, and 4: ${answer}.`, "mc", [answer, ...wrong], "text");
 });
+
+function needed(skill, difficulty, want) {
+  return Math.max(0, want - questions.filter((q) => q.skill === skill && q.difficulty === difficulty).length);
+}
+
+function fillSkill(skill, difficulty, want, rows, make) {
+  for (const row of rows) {
+    if (needed(skill, difficulty, want) <= 0) return;
+    make(row);
+  }
+  if (needed(skill, difficulty, want) > 0) throw new Error(`${skill} ${difficulty} still short`);
+}
+
+// Fill missing easy / medium / hard items so every skill can serve
+// Level 8–10 without silently falling back to the whole bank.
+
+fillSkill("angles", "medium", 6, [25, 70, 85, 95, 110, 160], (deg) => {
+  const kind = angleKind(deg);
+  addCalc("angles", "medium", { op: "angle-type-fill", deg }, `A candy slice is bent ${deg}°. What kind of angle is that?`, kind, `A ${deg}° angle is ${kind} because it is ${ANGLE_WHY[kind]}`, "mc", ["acute", "right", "obtuse"], "text");
+});
+fillSkill("angles", "hard", 4, [[40, 50], [25, 65], [70, 20], [15, 75]], ([a, b]) => {
+  const missing = 180 - a - b;
+  addCalc("angles", "hard", { op: "triangle-missing", a, b }, `A triangle has angles of ${a}° and ${b}°. How many degrees is the third angle?`, String(missing), `The angles of a triangle add up to 180°. ${a} + ${b} = ${a + b}, and 180 − ${a + b} = ${missing}.`, "numeric", null, "integer");
+});
+
+fillSkill("triangles", "medium", 6, [[9, 9, 4], [10, 6, 10], [8, 15, 17], [12, 12, 20], [7, 24, 25], [11, 11, 11]], (sides) => {
+  const kind = triBySides(sides);
+  addCalc("triangles", "medium", { op: "tri-sides-fill", sides }, `A triangle has sides ${sides[0]} cm, ${sides[1]} cm, and ${sides[2]} cm. What kind is it by its sides?`, kind, `Compare the three sides. This triangle is ${kind}.`, "mc", ["equilateral", "isosceles", "scalene"], "text");
+});
+fillSkill("triangles", "hard", 4, [[40, 60, 80], [90, 30, 60], [20, 30, 130], [70, 70, 40]], (angles) => {
+  const kind = triByAngles(angles);
+  addCalc("triangles", "hard", { op: "tri-angles-fill", angles }, `A triangle has angles ${angles[0]}°, ${angles[1]}°, and ${angles[2]}°. What kind is it by its angles?`, kind, `Look at the largest angle. This triangle is ${kind}.`, "mc", ["acute", "right", "obtuse"], "text");
+});
+
+fillSkill("quads", "medium", 6, [
+  ["square-angles", "How many right angles does a square have?", "4", ["1", "2", "3", "4"], "A square has four square corners, so it has 4 right angles."],
+  ["rect-sides", "A rectangle is 9 cm by 4 cm. Are all four sides equal?", "No", ["Yes", "No"], "Only a square has all four sides equal. This rectangle has two different side lengths."],
+  ["rhombus-parallel", "How many pairs of parallel sides does a rhombus have?", "2", ["0", "1", "2", "4"], "A rhombus is a special parallelogram, so both pairs of sides are parallel."],
+  ["square-vs-rect", "Every square is also a rectangle. Is that true?", "Yes", ["Yes", "No"], "A square has four right angles and opposite sides equal, so it is a special rectangle."],
+  ["trap-right", "Does a trapezoid have to have right angles?", "No", ["Yes", "No"], "A trapezoid only needs exactly one pair of parallel sides. Its corners can be any size."],
+  ["para-sides", "In a parallelogram, which sides are equal?", "opposite sides", ["all four sides", "opposite sides", "no sides", "only the short sides"], "Opposite sides of a parallelogram are equal and parallel."],
+], ([key, prompt, answer, choices, explain]) => {
+  addCalc("quads", "medium", { op: "quad-fact-fill", key }, prompt, answer, explain, "mc", choices, "text");
+});
+fillSkill("quads", "hard", 4, [
+  ["name-square", "A tile has 4 equal sides and 4 right angles. What shape is it?", "square", ["rhombus", "rectangle", "square", "trapezoid"], "Equal sides plus four right angles make a square."],
+  ["name-rhombus", "A tile has 4 equal sides and no right angles. What shape is it?", "rhombus", ["square", "rectangle", "rhombus", "trapezoid"], "Four equal sides without right angles describe a rhombus."],
+  ["name-trap", "A flower bed has exactly one pair of parallel sides. What shape is it?", "trapezoid", ["parallelogram", "rectangle", "rhombus", "trapezoid"], "Exactly one pair of parallel sides makes a trapezoid."],
+  ["not-quad", "Which shape is NOT a quadrilateral?", "triangle", ["square", "trapezoid", "rhombus", "triangle"], "A triangle has 3 sides. Quadrilaterals have 4 sides."],
+], ([key, prompt, answer, choices, explain]) => {
+  addCalc("quads", "hard", { op: "quad-hard-fill", key }, prompt, answer, explain, "mc", choices, "text");
+});
+
+fillSkill("perimeter", "easy", 8, [[5, 5, 5, 5], [6, 6, 6, 6], [10, 10, 10, 10], [4, 4, 4, 4], [11, 11, 11, 11]], (sides) => {
+  peri("perimeter", "easy", sides, `A square sticker is ${sides[0]} cm on each side. What is its perimeter in centimeters?`, `A square has 4 equal sides. 4 × ${sides[0]} = ${4 * sides[0]} cm.`);
+});
+
+fillSkill("words", "easy", 8, [2400, 3050, 8120, 16000, 24500, 58000, 90000, 12000], (n) => {
+  const words = numberToWords(n);
+  const uniq = [String(n)];
+  for (const d of [10, -10, 1000, -1000, 100, 20000, -20]) {
+    const v = n + d;
+    if (v > 0 && !uniq.includes(String(v))) uniq.push(String(v));
+    if (uniq.length === 4) break;
+  }
+  addCalc("words", "easy", { op: "words-fill", n, mode: "to-num" }, `Which number is written "${words}"?`, String(n), `"${words}" is ${fmt(n)}.`, "mc", uniq, "integer");
+});
+fillSkill("words", "medium", 6, [120000, 205000, 340000, 418000], (n) => {
+  const words = numberToWords(n);
+  const uniq = [String(n)];
+  for (const d of [1000, -1000, 10000, -10000, 100, 20]) {
+    const v = n + d;
+    if (v > 0 && !uniq.includes(String(v))) uniq.push(String(v));
+    if (uniq.length === 4) break;
+  }
+  addCalc("words", "medium", { op: "words-fill", n, mode: "to-num" }, `Which number is written "${words}"?`, String(n), `"${words}" is ${fmt(n)}.`, "mc", uniq, "integer");
+});
+fillSkill("words", "hard", 4, [640000, 875000, 902000, 999000], (n) => {
+  const words = numberToWords(n);
+  const uniq = [String(n)];
+  for (const d of [1000, -1000, 10000, -10000, 100000]) {
+    const v = n + d;
+    if (v > 0 && v <= 1000000 && !uniq.includes(String(v))) uniq.push(String(v));
+    if (uniq.length === 4) break;
+  }
+  addCalc("words", "hard", { op: "words-fill", n, mode: "to-num" }, `Which number is written "${words}"?`, String(n), `"${words}" is ${fmt(n)}.`, "mc", uniq, "integer");
+});
+
+fillSkill("place", "easy", 8, [
+  [4826, 100, "digit"], [7350, 10, "digit"], [9182, 1, "value"], [24680, 1000, "digit"],
+  [35791, 10, "value"], [64012, 10000, "digit"], [81234, 100, "value"], [90567, 1, "digit"],
+], ([n, place, ask]) => {
+  const digit = Math.floor(n / place) % 10;
+  const value = digit * place;
+  const prompt = ask === "digit"
+    ? `In ${fmt(n)}, what digit is in the ${PLACE_NAME[place]} place?`
+    : `In ${fmt(n)}, what is the value of the digit in the ${PLACE_NAME[place]} place?`;
+  const answer = ask === "digit" ? String(digit) : String(value);
+  const explain = ask === "digit"
+    ? `Look at the ${PLACE_NAME[place]} place in ${fmt(n)}. The digit is ${digit}.`
+    : `The digit ${digit} is in the ${PLACE_NAME[place]} place, so its value is ${fmt(value)}.`;
+  addCalc("place", "easy", { op: "place-fill", n, place, ask }, prompt, answer, explain, ask === "digit" ? "mc" : "numeric", ask === "digit" ? digitChoices(digit) : null, "integer");
+});
+fillSkill("place", "hard", 4, [
+  [123456, 100000, "digit"], [234567, 10000, "value"], [345678, 100, "digit"], [456789, 1000, "value"],
+], ([n, place, ask]) => {
+  const digit = Math.floor(n / place) % 10;
+  const value = digit * place;
+  const prompt = ask === "digit"
+    ? `In ${fmt(n)}, what digit is in the ${PLACE_NAME[place]} place?`
+    : `In ${fmt(n)}, what is the value of the digit in the ${PLACE_NAME[place]} place?`;
+  const answer = ask === "digit" ? String(digit) : String(value);
+  const explain = ask === "digit"
+    ? `Look at the ${PLACE_NAME[place]} place in ${fmt(n)}. The digit is ${digit}.`
+    : `The digit ${digit} is in the ${PLACE_NAME[place]} place, so its value is ${fmt(value)}.`;
+  addCalc("place", "hard", { op: "place-fill", n, place, ask }, prompt, answer, explain, ask === "digit" ? "mc" : "numeric", ask === "digit" ? digitChoices(digit) : null, "integer");
+});
+
+fillSkill("compare", "easy", 8, [[1200, 980], [4500, 4500], [8123, 8213], [9999, 10000], [15000, 14999]], ([a, b]) => {
+  const answer = a === b ? "=" : a > b ? ">" : "<";
+  const word = a === b ? "equal to" : a > b ? "greater than" : "less than";
+  addCalc("compare", "easy", { op: "compare-fill", a, b }, `Compare. Choose <, >, or =.  ${fmt(a)}  ?  ${fmt(b)}`, answer, `${fmt(a)} is ${word} ${fmt(b)}.`, "mc", ["<", ">", "="], "text");
+});
+fillSkill("compare", "hard", 4, [[250000, 249000], [800000, 800000], [625000, 652000], [999000, 1000000]], ([a, b]) => {
+  const answer = a === b ? "=" : a > b ? ">" : "<";
+  const word = a === b ? "equal to" : a > b ? "greater than" : "less than";
+  addCalc("compare", "hard", { op: "compare-fill", a, b }, `Compare. Choose <, >, or =.  ${fmt(a)}  ?  ${fmt(b)}`, answer, `${fmt(a)} is ${word} ${fmt(b)}.`, "mc", ["<", ">", "="], "text");
+});
+
+fillSkill("round", "easy", 8, [149000, 250000, 349999, 450000, 550000, 650000, 749000, 25000], (n) => {
+  const got = roundTo(n, 100000);
+  addCalc("round", "easy", { op: "round-fill", n, place: 100000 }, `Round ${fmt(n)} to the nearest hundred thousand.`, String(got), `Look at the ten-thousands digit of ${fmt(n)}. Rounded to the nearest hundred thousand, it becomes ${fmt(got)}.`, "numeric", null, "integer");
+});
+fillSkill("round", "hard", 4, [48000, 52000, 849000, 950000], (n) => {
+  const got = roundTo(n, 100000);
+  addCalc("round", "hard", { op: "round-fill", n, place: 100000 }, `Round ${fmt(n)} to the nearest hundred thousand.`, String(got), `Look at the ten-thousands digit of ${fmt(n)}. Rounded to the nearest hundred thousand, it becomes ${fmt(got)}.`, "numeric", null, "integer");
+});
+
+fillSkill("estimate", "easy", 8, [
+  ["sum", 3400, 2100], ["sum", 12500, 4300], ["diff", 9800, 3200], ["diff", 15000, 6000],
+  ["prod", 42, 19], ["prod", 58, 21], ["quot", 840, 19], ["quot", 960, 21],
+], ([kind, a, b]) => addEstimate(kind, a, b, "easy"));
+fillSkill("estimate", "hard", 4, [["sum", 812345, 190000]], ([kind, a, b]) => addEstimate(kind, a, b, "hard"));
+
+fillSkill("addition", "easy", 8, [[125, 230], [408, 192], [1350, 2460], [5075, 1825]], ([a, b], i = 0) => {
+  const sum = a + b;
+  addCalc("addition", "easy", { op: "add-fill", a, b }, `${fmt(a)} + ${fmt(b)} = ?`, String(sum), `Line up the places and add. ${fmt(a)} + ${fmt(b)} = ${fmt(sum)}.`, "numeric", null, "integer");
+});
+fillSkill("addition", "medium", 6, [[24680, 13520]], ([a, b]) => {
+  const sum = a + b;
+  addCalc("addition", "medium", { op: "add-fill", a, b }, `${fmt(a)} + ${fmt(b)} = ?`, String(sum), `Line up the places and add. ${fmt(a)} + ${fmt(b)} = ${fmt(sum)}.`, "mc", intChoices(sum), "integer");
+});
+fillSkill("addition", "hard", 4, [[150000, 275000]], ([a, b]) => {
+  const sum = a + b;
+  addCalc("addition", "hard", { op: "add-fill", a, b }, `${fmt(a)} + ${fmt(b)} = ?`, String(sum), `Line up the places and add. ${fmt(a)} + ${fmt(b)} = ${fmt(sum)}.`, "numeric", null, "integer");
+});
+
+fillSkill("subtraction", "easy", 8, [[90, 27], [150, 68], [800, 245], [1200, 475], [5030, 1864]], ([a, b]) => {
+  const diff = a - b;
+  addCalc("subtraction", "easy", { op: "sub-fill", a, b }, `${fmt(a)} − ${fmt(b)} = ?`, String(diff), `${fmt(a)} − ${fmt(b)} = ${fmt(diff)}. Regroup when a digit is too small.`, "numeric", null, "integer");
+});
+fillSkill("subtraction", "medium", 6, [[20040, 8765]], ([a, b]) => {
+  const diff = a - b;
+  addCalc("subtraction", "medium", { op: "sub-fill", a, b }, `${fmt(a)} − ${fmt(b)} = ?`, String(diff), `${fmt(a)} − ${fmt(b)} = ${fmt(diff)}. Regroup when a digit is too small.`, "mc", intChoices(diff), "integer");
+});
+fillSkill("subtraction", "hard", 4, [[100000, 45678], [250000, 189999]], ([a, b]) => {
+  const diff = a - b;
+  addCalc("subtraction", "hard", { op: "sub-fill", a, b }, `${fmt(a)} − ${fmt(b)} = ?`, String(diff), `${fmt(a)} − ${fmt(b)} = ${fmt(diff)}. Regroup when a digit is too small.`, "numeric", null, "integer");
+});
+
+fillSkill("multiplication", "easy", 8, [[12, 8], [15, 6], [23, 4], [30, 7], [45, 8]], ([a, b]) => {
+  const prod = a * b;
+  addCalc("multiplication", "easy", { op: "mul-fill", a, b }, `${fmt(a)} × ${fmt(b)} = ?`, String(prod), `${fmt(a)} × ${fmt(b)} = ${fmt(prod)}. Think of ${b} equal groups of ${fmt(a)}.`, "numeric", null, "integer");
+});
+fillSkill("multiplication", "hard", 4, [[125, 8]], ([a, b]) => {
+  const prod = a * b;
+  addCalc("multiplication", "hard", { op: "mul-fill", a, b }, `${fmt(a)} × ${fmt(b)} = ?`, String(prod), `${fmt(a)} × ${fmt(b)} = ${fmt(prod)}. Think of ${b} equal groups of ${fmt(a)}.`, "numeric", null, "integer");
+});
+
+fillSkill("division", "easy", 8, [[48, 6], [81, 9], [96, 8], [144, 12], [225, 15]], ([a, b]) => {
+  const q = a / b;
+  addCalc("division", "easy", { op: "div-fill", a, b }, `${fmt(a)} ÷ ${fmt(b)} = ?`, String(q), `${fmt(b)} × ${q} = ${fmt(a)}, so ${fmt(a)} ÷ ${fmt(b)} = ${q}.`, "numeric", null, "integer");
+});
+fillSkill("division", "hard", 4, [[864, 24]], ([a, b]) => {
+  const q = a / b;
+  addCalc("division", "hard", { op: "div-fill", a, b }, `${fmt(a)} ÷ ${fmt(b)} = ?`, String(q), `${fmt(b)} × ${q} = ${fmt(a)}, so ${fmt(a)} ÷ ${fmt(b)} = ${q}.`, "numeric", null, "integer");
+});
+
+fillSkill("word-problems", "easy", 8, [
+  [[12, 8], "Liza packed 12 bags of candy with 8 sweets in each bag. How many sweets did she pack?", 96, "Multiply: 12 × 8 = 96 sweets."],
+  [[30, 6], "A stall had 30 cupcakes and sold 6. How many cupcakes are left?", 24, "Subtract: 30 − 6 = 24 cupcakes."],
+  [[15, 15], "Marco saved 15 pesos on Monday and 15 pesos on Tuesday. How many pesos did he save in all?", 30, "Add: 15 + 15 = 30 pesos."],
+  [[48, 4], "Four friends share 48 stickers equally. How many stickers does each friend get?", 12, "Divide: 48 ÷ 4 = 12 stickers."],
+  [[9, 7], "A box holds 9 rows of 7 chocolates. How many chocolates are in the box?", 63, "Multiply: 9 × 7 = 63 chocolates."],
+  [[100, 35], "Nia had 100 gems and spent 35 gems in the shop. How many gems does she have now?", 65, "Subtract: 100 − 35 = 65 gems."],
+  [[20, 3], "A tray has 20 cookies. Ana bakes 3 more trays of the same size. How many cookies is that in all?", 80, "She now has 4 trays. 20 × 4 = 80 cookies."],
+], ([nums, prompt, answer, explain]) => {
+  addCalc("word-problems", "easy", { op: "story-fill", nums }, prompt, String(answer), explain, "numeric", null, "integer");
+});
+fillSkill("word-problems", "hard", 4, [
+  [[24, 8, 15], "A shop sold 24 candy bags with 8 sweets each, then 15 more loose sweets. How many sweets were sold?", 207, "First 24 × 8 = 192. Then 192 + 15 = 207 sweets."],
+], ([nums, prompt, answer, explain]) => {
+  addCalc("word-problems", "hard", { op: "story-fill", nums }, prompt, String(answer), explain, "numeric", null, "integer");
+});
+fillSkill("word-problems", "medium", 6, [
+  [[36, 9], "A baker made 36 cookies and put 9 on each plate. How many plates did the baker fill?", 4, "Divide: 36 ÷ 9 = 4 plates."],
+], ([nums, prompt, answer, explain]) => {
+  addCalc("word-problems", "medium", { op: "story-fill", nums }, prompt, String(answer), explain, "numeric", null, "integer");
+});
+
+fillSkill("mdas", "easy", 8, [
+  [[3, "+", [4, "*", 5]], "3 + 4 × 5"],
+  [[[12, "/", 3], "+", 6], "12 ÷ 3 + 6"],
+  [[20, "−", [2, "*", 7]], "20 − 2 × 7"],
+  [[[8, "*", 3], "−", 4], "8 × 3 − 4"],
+], ([tokens, shown]) => {
+  const value = evalExpr(tokens);
+  addCalc("mdas", "easy", { op: "expr-fill", tokens }, `Use MDAS. ${shown} = ?`, String(value), `Do × and ÷ from left to right before + and −. ${shown} = ${fmt(value)}.`, "numeric", null, "integer");
+});
+fillSkill("mdas", "hard", 4, [
+  [[6, "+", [18, "/", 3], "−", 2], "6 + 18 ÷ 3 − 2"],
+  [[[5, "*", 6], "+", [12, "/", 4]], "5 × 6 + 12 ÷ 4"],
+], ([tokens, shown]) => {
+  const value = evalExpr(tokens);
+  addCalc("mdas", "hard", { op: "expr-fill", tokens }, `Use MDAS. ${shown} = ?`, String(value), `Do × and ÷ from left to right before + and −. ${shown} = ${fmt(value)}.`, "numeric", null, "integer");
+});
+
+fillSkill("sentences", "easy", 8, [
+  [[8, "+", 5], [8, "*", 5], "A jar had 8 candies, then 5 more were added. Which number sentence matches the story?", "Add the starting 8 candies and the 5 new ones."],
+  [[20, "−", 6], [20, "/", 6], "There were 20 balloons and 6 popped. Which number sentence matches the story?", "Subtract the 6 popped balloons from 20."],
+  [[4, "*", 7], [4, "+", 7], "There are 4 trays with 7 cookies on each tray. Which number sentence matches the story?", "Multiply 4 equal groups of 7."],
+  [[18, "/", 3], [18, "−", 3], "18 stickers are shared equally among 3 children. Which number sentence matches the story?", "Divide 18 into 3 equal shares."],
+  [[9, "+", 9], [9, "*", 9], "Lia scored 9 points, then scored 9 more. Which number sentence matches the story?", "Add the two scores of 9."],
+  [[15, "−", 8], [15, "/", 8], "A box held 15 pencils and 8 were used. Which number sentence matches the story?", "Subtract the 8 used pencils from 15."],
+  [[6, "*", 5], [6, "+", 5], "A pack has 6 rows of 5 erasers. Which number sentence matches the story?", "Multiply 6 rows of 5."],
+  [[24, "/", 8], [24, "−", 8], "24 muffins are placed equally into 8 bags. Which number sentence matches the story?", "Divide 24 muffins into 8 bags."],
+], ([tokens, alt, prompt, explain]) => {
+  const answer = formatExpr(tokens);
+  const choices = [...new Set([answer, formatExpr(alt), formatExpr([tokens[0], "+", tokens[2] || 1]), formatExpr([2, "*", 2])])].slice(0, 4);
+  addCalc("sentences", "easy", { op: "sentence-fill", tokens, alts: [alt] }, prompt, answer, explain, "mc", choices, "text");
+});
+fillSkill("sentences", "hard", 4, [
+  [[[12, "*", 3], "+", 4], [12, "*", [3, "+", 4]], "A shop sold 12 packs of 3 candies, then 4 extra candies. Which number sentence matches the story?", "Multiply first to find the packs, then add the 4 extras."],
+  [[[40, "−", 10], "/", 5], [40, "−", [10, "/", 5]], "After giving away 10 of 40 stamps, the rest were split among 5 albums. Which number sentence matches the story?", "Subtract 10 first, then divide the remaining stamps by 5."],
+  [[[5, "*", 6], "−", 8], [5, "*", [6, "−", 8]], "Five baskets held 6 apples each, then 8 apples were eaten. Which number sentence matches the story?", "Multiply to find all the apples, then subtract the 8 that were eaten."],
+  [[[9, "+", 3], "*", 2], [9, "+", [3, "*", 2]], "A pair of gift boxes each holds 9 + 3 toys. Which number sentence matches the story?", "Add 9 and 3 first, then multiply by 2 boxes."],
+], ([tokens, alt, prompt, explain]) => {
+  const answer = formatExpr(tokens);
+  const choices = [...new Set([answer, formatExpr(alt), formatExpr([9, "+", 3]), formatExpr([3, "*", 2])])].slice(0, 4);
+  addCalc("sentences", "hard", { op: "sentence-fill", tokens, alts: [alt] }, prompt, answer, explain, "mc", choices, "text");
+});
+
+fillSkill("convert", "easy", 8, [
+  [3, "m-cm", 100, "3 meters is how many centimeters?", 300, "1 meter = 100 centimeters, so 3 × 100 = 300 cm."],
+  [5, "m-cm", 100, "5 meters is how many centimeters?", 500, "5 × 100 = 500 centimeters."],
+], ([value, dir, factor, prompt, answer, explain]) => {
+  addCalc("convert", "easy", { op: "convert-fill", value, dir, factor }, prompt, String(answer), explain, "numeric", null, "integer");
+});
+fillSkill("convert", "hard", 4, [
+  [12, "km-m", 1000, "12 kilometers is how many meters?", 12000, "1 kilometer = 1,000 meters, so 12 × 1,000 = 12,000 m."],
+  [25000, "m-km", 1000, "25,000 meters is how many kilometers?", 25, "25,000 ÷ 1,000 = 25 kilometers."],
+  [8, "kg-g", 1000, "8 kilograms is how many grams?", 8000, "8 × 1,000 = 8,000 grams."],
+  [6, "L-mL", 1000, "6 liters is how many milliliters?", 6000, "1 liter = 1,000 milliliters, so 6 × 1,000 = 6,000 mL."],
+], ([value, dir, factor, prompt, answer, explain]) => {
+  addCalc("convert", "hard", { op: "convert-fill", value, dir, factor }, prompt, String(answer), explain, "numeric", null, "integer");
+});
+
+fillSkill("time", "easy", 8, [
+  [2, "h-min", 60, "2 hours is how many minutes?", 120, "1 hour = 60 minutes, so 2 × 60 = 120 minutes."],
+  [3, "h-min", 60, "3 hours is how many minutes?", 180, "3 × 60 = 180 minutes."],
+], ([value, dir, factor, prompt, answer, explain]) => {
+  addCalc("time", "easy", { op: "convert-fill-time", value, dir, factor }, prompt, String(answer), explain, "mc", intChoices(answer), "integer");
+});
+
+fillSkill("frac-types", "medium", 6, [
+  [3, 5, false, 0], [4, 4, false, 0], [9, 8, false, 0], [2, 2, false, 0], [1, 8, false, 0], [11, 5, false, 0],
+], ([num, d, mixed, w]) => {
+  const n = mixed ? w * d + num : num;
+  const shown = `${num}/${d}`;
+  const answer = kindOf(num, d, mixed);
+  const explain = num < d
+    ? `${shown} is proper because the numerator is less than the denominator.`
+    : `${shown} is improper because the numerator is equal to or greater than the denominator.`;
+  addCalc("frac-types", "medium", { op: "frac-kind-fill", n, d, mixed, whole: w, num }, `What kind of number is ${shown}?`, answer, explain, "mc", ["proper", "improper", "mixed"], "text");
+});
+fillSkill("frac-types", "hard", 4, [
+  [3, 4, true, 2], [1, 2, true, 5], [5, 6, true, 1], [3, 5, true, 4],
+], ([num, d, mixed, w]) => {
+  const n = w * d + num;
+  const shown = `${w} ${num}/${d}`;
+  addCalc("frac-types", "hard", { op: "frac-kind-fill", n, d, mixed, whole: w, num }, `What kind of number is ${shown}?`, "mixed", `${shown} has a whole number and a proper fraction, so it is a mixed number.`, "mc", ["proper", "improper", "mixed"], "text");
+});
+
+fillSkill("mixed", "easy", 8, [
+  ["to-mixed", 5, 2], ["to-mixed", 9, 4], ["to-mixed", 11, 3], ["to-mixed", 15, 5],
+  ["to-improper", 2, 3, 4], ["to-improper", 1, 1, 5], ["to-improper", 3, 2, 5], ["to-improper", 4, 1, 3],
+], (row) => {
+  if (row[0] === "to-mixed") {
+    const n = row[1], d = row[2];
+    const answer = fracStr(n, d);
+    addCalc("mixed", "easy", { op: "to-mixed-fill", n, d }, `Rewrite the improper fraction ${n}/${d} as a mixed number or a whole number.`, answer, `${n} ÷ ${d} gives ${answer}.`, "numeric", null, "fraction");
+  } else {
+    const w = row[1], n = row[2], d = row[3];
+    const answer = improperStr(w * d + n, d);
+    addCalc("mixed", "easy", { op: "to-improper-fill", w, n, d }, `Rewrite the mixed number ${w} ${n}/${d} as an improper fraction.`, answer, `${w} × ${d} + ${n} = ${w * d + n}, so the improper fraction is ${answer}.`, "numeric", null, "fraction");
+  }
+});
+fillSkill("mixed", "hard", 4, [
+  ["to-mixed", 17, 5], ["to-mixed", 22, 6], ["to-improper", 6, 3, 4], ["to-improper", 7, 2, 5],
+], (row) => {
+  if (row[0] === "to-mixed") {
+    const n = row[1], d = row[2];
+    const answer = fracStr(n, d);
+    addCalc("mixed", "hard", { op: "to-mixed-fill", n, d }, `Rewrite the improper fraction ${n}/${d} as a mixed number or a whole number.`, answer, `${n} ÷ ${d} gives ${answer}.`, "numeric", null, "fraction");
+  } else {
+    const w = row[1], n = row[2], d = row[3];
+    const answer = improperStr(w * d + n, d);
+    addCalc("mixed", "hard", { op: "to-improper-fill", w, n, d }, `Rewrite the mixed number ${w} ${n}/${d} as an improper fraction.`, answer, `${w} × ${d} + ${n} = ${w * d + n}, so the improper fraction is ${answer}.`, "numeric", null, "fraction");
+  }
+});
+
+fillSkill("numline", "easy", 8, [
+  { den: 3, max: 1, target: [1, 3], points: [["A", [1, 3]], ["B", [2, 3]], ["C", [3, 3]]] },
+  { den: 3, max: 1, target: [2, 3], points: [["A", [1, 3]], ["B", [2, 3]], ["C", [3, 3]]] },
+  { den: 6, max: 1, target: [1, 6], points: [["A", [1, 6]], ["B", [3, 6]], ["C", [5, 6]]] },
+  { den: 6, max: 1, target: [3, 6], points: [["A", [1, 6]], ["B", [3, 6]], ["C", [5, 6]]] },
+  { den: 8, max: 1, target: [2, 8], points: [["A", [2, 8]], ["B", [4, 8]], ["C", [6, 8]]] },
+  { den: 8, max: 1, target: [6, 8], points: [["A", [2, 8]], ["B", [4, 8]], ["C", [6, 8]]] },
+  { den: 2, max: 1, target: [2, 2], points: [["A", [0, 2]], ["B", [1, 2]], ["C", [2, 2]]] },
+  { den: 5, max: 1, target: [4, 5], points: [["A", [1, 5]], ["B", [2, 5]], ["C", [4, 5]]] },
+], (data) => {
+  const hit = data.points.find(([, fr]) => fr[0] * data.target[1] === data.target[0] * fr[1]);
+  const label = fracStr(data.target[0], data.target[1]);
+  addCalc("numline", "easy", { op: "numline-fill", ...data }, `Which letter marks ${data.target[0]}/${data.target[1]} on the number line?`, hit[0], `${data.target[0]}/${data.target[1]} is the same as ${label}. That point is letter ${hit[0]}.`, "mc", data.points.map(([letter]) => letter), "text");
+});
+fillSkill("numline", "hard", 4, [
+  { den: 8, max: 2, target: [9, 8], points: [["A", [7, 8]], ["B", [8, 8]], ["C", [9, 8]], ["D", [12, 8]]] },
+  { den: 6, max: 2, target: [7, 6], points: [["A", [5, 6]], ["B", [6, 6]], ["C", [7, 6]], ["D", [11, 6]]] },
+  { den: 5, max: 2, target: [6, 5], points: [["A", [4, 5]], ["B", [5, 5]], ["C", [6, 5]], ["D", [8, 5]]] },
+  { den: 4, max: 2, target: [7, 4], points: [["A", [5, 4]], ["B", [6, 4]], ["C", [7, 4]], ["D", [8, 4]]] },
+], (data) => {
+  const hit = data.points.find(([, fr]) => fr[0] * data.target[1] === data.target[0] * fr[1]);
+  const label = fracStr(data.target[0], data.target[1]);
+  addCalc("numline", "hard", { op: "numline-fill", ...data }, `Which letter marks ${data.target[0]}/${data.target[1]} on the number line?`, hit[0], `${data.target[0]}/${data.target[1]} is the same as ${label}. That point is letter ${hit[0]}.`, "mc", data.points.map(([letter]) => letter), "text");
+});
+
+fillSkill("dissimilar", "easy", 8, [
+  [[1, 2], [1, 4]], [[1, 3], [1, 6]], [[2, 5], [1, 5]], [[3, 4], [1, 2]],
+  [[2, 3], [3, 4]], [[1, 2], [2, 2]], [[3, 8], [1, 4]], [[5, 6], [2, 3]],
+], ([a, b]) => {
+  const left = a[0] * b[1];
+  const right = b[0] * a[1];
+  const answer = left === right ? "=" : left > right ? ">" : "<";
+  const word = answer === "=" ? "equal to" : answer === ">" ? "greater than" : "less than";
+  addCalc("dissimilar", "easy", { op: "cmp-frac-fill", a, b }, `Compare. Choose <, >, or =.  ${a[0]}/${a[1]}  ?  ${b[0]}/${b[1]}`, answer, `${a[0]}/${a[1]} is ${word} ${b[0]}/${b[1]}.`, "mc", ["<", ">", "="], "text");
+});
+
+fillSkill("equivalent", "hard", 4, [
+  [9, 12], [14, 21], [18, 24], [20, 25],
+], ([n, d]) => {
+  const answer = fracStr(n, d);
+  fracQuestion("equivalent", "hard", { op: "simplify-fill", n, d }, `Write ${n}/${d} in simplest form.`, answer, `Divide the numerator and the denominator by ${gcd(n, d)}. ${n}/${d} = ${answer}.`, true);
+});
+
+fillSkill("factors", "easy", 8, [
+  [14, [1, 2, 7, 9]], [21, [3, 5, 7, 8]], [27, [3, 4, 5, 8]], [32, [4, 5, 6, 9]], [45, [5, 8, 9, 11]],
+], ([n, choices]) => {
+  const good = choices.find((c) => n % c === 0);
+  addCalc("factors", "easy", { op: "which-factor-fill", n, choices }, `Which number is a factor of ${n}?`, String(good), `${good} divides ${n} with no remainder, so it is a factor.`, "mc", choices.map(String), "integer");
+});
+
+fillSkill("multiples", "medium", 6, [7, 9], (n) => {
+  const list = [1, 2, 3, 4].map((k) => n * k);
+  const answer = list.join(", ");
+  const wrong = [list.map((v) => v + 1).join(", "), list.slice(1).concat(n * 5).join(", "), [n, n * 2, n * 4, n * 5].join(", ")];
+  addCalc("multiples", "medium", { op: "multiple-list-fill", n, k: 4 }, `Which list shows the first 4 multiples of ${n}?`, answer, `Multiply ${n} by 1, 2, 3, and 4: ${answer}.`, "mc", [answer, ...wrong], "text");
+});
+fillSkill("multiples", "hard", 4, [11, 12, 14, 16], (n) => {
+  const list = [1, 2, 3, 4].map((k) => n * k);
+  const answer = list.join(", ");
+  const wrong = [list.map((v) => v + 1).join(", "), list.slice(0, 3).concat(n * 6).join(", "), [n, n * 3, n * 5, n * 7].join(", ")];
+  addCalc("multiples", "hard", { op: "multiple-list-fill", n, k: 4 }, `Which list shows the first 4 multiples of ${n}?`, answer, `Multiply ${n} by 1, 2, 3, and 4: ${answer}.`, "mc", [answer, ...wrong], "text");
+});
+
 
 for (const skill of SKILLS) {
   const count = questions.filter((q) => q.skill === skill.id).length;

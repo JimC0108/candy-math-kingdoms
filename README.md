@@ -26,7 +26,7 @@ Then open [http://127.0.0.1:8742](http://127.0.0.1:8742).
 4. A correct answer fires the power-up. A wrong answer or a timeout removes it and shows the correct answer with a short explanation.
 5. Timers are 20 seconds (easy), 40 seconds (medium), and 75 seconds (hard).
 6. A win pays gems and, the first time, a random chibi item. Gems buy hair, hats, outfits, accessories, pets, and backgrounds.
-7. Fraction Forest opens after 8 stars in Number Kingdom.
+7. Fructara opens after 8 stars in Sugarnova, or after you clear 2 Sugarnova kingdoms. Clear every Sugarnova kingdom to earn a badge.
 
 Review quests practice one topic at a time and keep a mastery percent. Ranks run Math Explorer, Number Knight, Fraction Hero, then Math Champion.
 
