@@ -85,9 +85,68 @@ export const KINGDOMS = SKILLS.map((skill) => {
   };
 });
 
-export const LEVELS = KINGDOMS.flatMap((kingdom) => DIFFICULTIES.map((difficulties, index) => {
+export function candyName(type) {
+  return ["hearts", "suns", "blue stars", "clovers", "grapes", "drops"][type];
+}
+
+function cornerMask(rows, cols, cut = 2) {
+  return Array.from({ length: rows }, (_, r) => Array.from({ length: cols }, (_, c) => {
+    const edgeR = r < cut || r >= rows - cut;
+    const edgeC = c < cut || c >= cols - cut;
+    const deep = (r < cut - 1 || r >= rows - (cut - 1)) && (c < cut - 1 || c >= cols - (cut - 1));
+    return deep || (cut > 1 && edgeR && edgeC && (r + c < cut || r + (cols - 1 - c) < cut || (rows - 1 - r) + c < cut || (rows - 1 - r) + (cols - 1 - c) < cut)) ? "#" : ".";
+  }).join(""));
+}
+
+function levelLayout(kingdom, index) {
   const earlyArch = kingdom.id === "angles" && index < 2;
-  const target = earlyArch ? [350, 400][index] : TARGETS[index];
+  const n = index + 1;
+  const pattern = n % 4;
+  let rows = 9;
+  let cols = 9;
+  let mask = null;
+  let icing = null;
+  let treats = 0;
+  let goal;
+  if (n === 1) {
+    rows = 7;
+    cols = 7;
+    icing = "light";
+    goal = { type: "icing", target: 8, label: "Clear the Fog Icing" };
+  } else if (n === 2) {
+    rows = 8;
+    cols = 8;
+    treats = 6;
+    goal = { type: "treats", target: 6, label: "Collect Pip's Treats" };
+  } else if (pattern === 3) {
+    icing = n >= 8 ? "heavy" : "light";
+    if (n >= 9) mask = cornerMask(9, 9, 2);
+    goal = { type: "icing", target: 12, label: "Clear the Fog Icing" };
+  } else if (pattern === 0) {
+    treats = n >= 8 ? 8 : 6;
+    if (n === 8) mask = cornerMask(9, 9, 1);
+    goal = { type: "treats", target: treats, label: "Collect Pip's Treats" };
+  } else if (n === 5) {
+    goal = { type: "clear", target: 16, candy: (kingdom.n - 1) % 6, label: `Collect ${16} ${candyName((kingdom.n - 1) % 6)}` };
+  } else {
+    const target = TARGETS[index];
+    goal = { type: "score", target, label: `Score ${target.toLocaleString("en-US")}` };
+  }
+  return {
+    rows,
+    cols,
+    mask,
+    icing,
+    treats,
+    goal,
+    moves: earlyArch ? [10, 9][index] : MOVES[index],
+    difficulties: earlyArch ? ["easy"] : DIFFICULTIES[index],
+    easyStart: earlyArch,
+  };
+}
+
+export const LEVELS = KINGDOMS.flatMap((kingdom) => DIFFICULTIES.map((_, index) => {
+  const layout = levelLayout(kingdom, index);
   return {
     id: `k-${kingdom.id}-${index + 1}`,
     world: kingdom.world,
@@ -96,10 +155,15 @@ export const LEVELS = KINGDOMS.flatMap((kingdom) => DIFFICULTIES.map((difficulti
     name: `Level ${index + 1}`,
     blurb: kingdom.lesson,
     skills: [kingdom.id],
-    difficulties: earlyArch ? ["easy"] : difficulties,
-    moves: earlyArch ? [10, 9][index] : MOVES[index],
-    goal: { type: "score", target, label: `Score ${target.toLocaleString("en-US")}` },
-    easyStart: earlyArch,
+    difficulties: layout.difficulties,
+    moves: layout.moves,
+    rows: layout.rows,
+    cols: layout.cols,
+    mask: layout.mask,
+    icing: layout.icing,
+    treats: layout.treats,
+    goal: layout.goal,
+    easyStart: layout.easyStart,
   };
 }));
 
@@ -124,9 +188,6 @@ export const LEGACY_LEVELS = {
   "ff-8": ["factors", "multiples"],
 };
 
-export function candyName(type) {
-  return ["hearts", "suns", "blue stars", "clovers", "grapes", "drops"][type];
-}
 
 export const CANDY_LABEL = ["Heart", "Sun", "Blue star", "Clover", "Grape", "Drop"];
 
@@ -211,8 +272,9 @@ export function kingdomSlides(kingdom) {
 }
 
 export function starsFor(level, state) {
-  if (state.status !== "won") return 0;
-  const ratio = state.movesLeft / level.moves;
+  if (state.status !== "won" && state.status !== "sparkle") return 0;
+  const left = state.goalMoves != null ? state.goalMoves : state.movesLeft;
+  const ratio = level.moves ? left / level.moves : 0;
   if (ratio >= 0.34) return 3;
   if (ratio >= 0.15) return 2;
   return 1;

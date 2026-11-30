@@ -1,10 +1,10 @@
 import { QUESTIONS, SKILLS, TIME_LIMIT, questionsFor, displayChoice } from "./questions.js";
 import { answersMatch } from "./answers.js";
 import { LEVELS, WORLDS, worldById, levelsInKingdom, kingdomsIn, kingdomById, nextLevel, nextKingdom, kingdomOpen, planetOpen, planetSlides, kingdomSlides, starsFor } from "./levels.js";
-import { createState, trySwap, clearCells, cellsInBurst, shuffleState, grantMoves, hint } from "./match3.js";
-import { chibiSVG, ITEMS, TABS, itemsIn, sceneFile, spriteURL, wearField } from "./chibi.js";
+import { createState, trySwap, clearCells, cellsInBurst, shuffleState, grantMoves, hint, isSpecialKind, specialName, sparkleStep, breakOne, icingLeft, normalizeSpecial, isRibbon, isFizz, isBurst } from "./match3.js";
+import { chibiSVG, ITEMS, TABS, itemsIn, sceneFile, spriteURL, wearField, defaultHairStyle, mapHairStyle } from "./chibi.js";
 import { figureSVG } from "./figures.js";
-import { createAudio } from "./audio.js";
+import { createAudio, getRelax, setRelax } from "./audio.js";
 import { LEADERBOARD_CONFIG } from "./leaderboard.config.js";
 import { createLeaderboard } from "./leaderboard.js";
 import {
@@ -81,19 +81,52 @@ function chestSVG() {
 const CANDY_FILES = ["candy-heart", "candy-star-yellow", "candy-star-blue", "candy-star-green", "candy-orb", "candy-drop"];
 
 function candySVG(cell) {
-  const mark = cell.special ? `<span class="candy-mark ${cell.special}"></span>` : "";
-  return `<span class="candy-wrap">${mark}<img class="candy" src="${spriteURL(`${CANDY_FILES[cell.type]}.png`)}" alt=""></span>`;
+  if (cell.hole) return "";
+  const kind = normalizeSpecial(cell.special);
+  const specialClass = kind ? ` special-${kind}` : "";
+  const mark = kind ? `<span class="candy-mark ${kind}"></span>` : "";
+  const icing = cell.icing ? `<span class="icing-layer hits-${cell.icing}"></span>` : "";
+  if (cell.treat) {
+    return `<span class="candy-wrap treat">${icing}<span class="treat-pip" aria-hidden="true">🧁</span></span>`;
+  }
+  const src = CANDY_FILES[cell.type] ? spriteURL(`${CANDY_FILES[cell.type]}.png`) : "";
+  return `<span class="candy-wrap${specialClass}">${icing}${mark}${src ? `<img class="candy" src="${src}" alt="">` : ""}</span>`;
 }
 
 function powerArt(kind) {
-  if (kind === "line") return "✨";
-  if (kind === "color") return "🌈";
+  const value = normalizeSpecial(kind) || kind;
+  if (isRibbon(value) || kind === "line") return "🎀";
+  if (isFizz(value) || kind === "bomb") return "🫧";
+  if (isBurst(value) || kind === "color") return "🌈";
   if (kind === "shuffle") return "🔀";
   if (kind === "moves") return "👣";
-  return "💣";
+  if (kind === "hammer") return "🔨";
+  if (kind === "freeswap") return "🔄";
+  if (kind === "special") return "✨";
+  return "🔒";
 }
 
-const POWER_LABEL = { bomb: "BOMB", line: "LINE CLEAR", color: "COLOR BOMB", shuffle: "SHUFFLE", moves: "EXTRA MOVES" };
+const POWER_LABEL = {
+  hammer: "Candy Hammer",
+  shuffle: "Shuffle",
+  moves: "+5 Moves",
+  freeswap: "Free Swap",
+  special: "special candy",
+  "ribbon-h": "Ribbon Candy",
+  "ribbon-v": "Ribbon Candy",
+  fizz: "Fizz Pop",
+  burst: "Rainbow Burst",
+  bomb: "Fizz Pop",
+  line: "Ribbon Candy",
+  color: "Rainbow Burst",
+};
+
+const BOOSTERS = [
+  { id: "hammer", name: "Candy Hammer", hint: "Smash one candy" },
+  { id: "shuffle", name: "Shuffle", hint: "Mix the board" },
+  { id: "moves", name: "+5 Moves", hint: "Add five moves" },
+  { id: "freeswap", name: "Free Swap", hint: "Swap even if they do not match" },
+];
 
 let storageWarned = false;
 
@@ -118,6 +151,8 @@ function overlay(html) {
 }
 
 function stopTimer() {
+  clearTimeout(S.timerDelay);
+  S.timerDelay = null;
   if (S.timer) clearInterval(S.timer);
   S.timer = null;
 }
@@ -190,9 +225,9 @@ function loginHTML() {
       <label for="name">Name</label>
       <input id="name" type="text" maxlength="16" autocomplete="nickname" value="${esc(S.draftName)}" data-bind="draftName" placeholder="Your first name">
       <label for="pin">4-digit PIN</label>
-      <input id="pin" type="password" inputmode="numeric" maxlength="4" value="${esc(S.draftPin)}" data-bind="draftPin" placeholder="••••">
+      <input id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="4" value="${esc(S.draftPin)}" data-bind="draftPin" placeholder="••••">
       <label for="pin2">Type the PIN again if you are new</label>
-      <input id="pin2" type="password" inputmode="numeric" maxlength="4" value="${esc(S.draftPin2)}" data-bind="draftPin2" placeholder="••••">
+      <input id="pin2" type="password" inputmode="numeric" autocomplete="off" maxlength="4" value="${esc(S.draftPin2)}" data-bind="draftPin2" placeholder="••••">
       <p class="error">${esc(S.formError)}</p>
       <button class="btn pink wide" type="button" data-action="login">Play</button>
     </div>
@@ -312,13 +347,10 @@ function finishStory() {
     S.screen = back;
   } else {
     S.profile.seenStory = true;
+    S.profile.seenPlanets[1] = true;
     S.world = 1;
     S.kingdom = "angles";
     save();
-    if (!S.profile.seenPlanets[1]) {
-      openTale("planet");
-      return;
-    }
     S.screen = "kingdoms";
   }
   render();
@@ -647,8 +679,9 @@ function topbar() {
 }
 
 function itemEquipped(profile, item) {
-  if (item.id === "acc-none") return ["neck", "face", "hair", "hand"].every((slot) => profile.avatar[slot] === "none");
-  return profile.avatar[wearField(item)] === item.key;
+  if (item.id === "acc-none") return ["neck", "face", "hair", "hand", "back", "waist", "wrist"].every((slot) => !profile.avatar[slot] || profile.avatar[slot] === "none");
+  const field = wearField(item);
+  return profile.avatar[field] === item.key;
 }
 
 function shopHTML() {
@@ -688,7 +721,7 @@ function shopHTML() {
     <div class="tabs">${TABS.map((item) => `<button type="button" data-action="tab" data-tab="${item.id}" class="${tab === item.id ? "active" : ""}">${item.label}</button>`).join("")}</div>
     <div class="shop-grid">${cards.map((item) => `<button class="item-card ${item.owned ? "owned" : "locked"} ${item.equipped ? "equipped" : ""}" type="button" data-action="${item.base ? "base-equip" : "item"}" data-id="${item.id}" data-base="${item.base || ""}">
         ${item.fresh ? `<span class="new-flag">NEW!</span>` : ""}
-        ${item.owned ? `<span class="check">✓</span>` : ""}
+        ${item.equipped ? `<span class="check">✓</span><span class="wear-flag">Wearing</span>` : item.owned ? `<span class="owned-flag">Owned</span>` : ""}
         ${item.art ? `<img class="item-icon${item.thumb ? " bg-thumb" : ""}" src="${item.art}" alt="">` : `<span class="item-icon item-none">None</span>`}
         <span class="item-name">${esc(item.name)}</span>
         ${item.owned || item.base ? "" : `<span class="price">🔒 ${item.price} ${gemSVG(14)}</span>${item.need ? `<small class="need-gems">Need ${item.need} more gems</small>` : ""}`}
@@ -772,12 +805,14 @@ function reviewHTML() {
 }
 
 function helpHTML() {
+  const relax = getRelax();
   return `${topbar()}<section class="sheet"><h1>How to play</h1>
     <p>Each planet has a kingdom for every topic. Each kingdom has 10 levels. Finish them all to open the next kingdom. Fructara opens after 8 Sugarnova stars, or after you clear 2 kingdoms. Clear every Sugarnova kingdom to earn a special badge.</p>
-    <p>Swipe three matching candies. Clear the score before your moves run out.</p>
-    <p>A locked power-up shows up at random. Solve the math to use it. A wrong answer or a timeout pops the power-up, then shows the right answer.</p>
-    <p>Easy questions give about 20 seconds, medium about 40, and hard multi-step questions about 75.</p>
+    <p>Swipe three matching candies. Match four for a Ribbon Candy, an L or T for a Fizz Pop, and five for a Rainbow Burst. Clear the goal before your moves run out.</p>
+    <p>Solve a question to fire a special or to use a booster from the tray: Candy Hammer, Shuffle, +5 Moves, or Free Swap. A wrong answer leaves it locked, then shows the right answer.</p>
+    <p>Easy questions give about 20 seconds, medium about 40, and hard multi-step questions about 75. Grown-ups can turn on Relax mode to hide the timer.</p>
     <p>Passed kingdoms pay gems and sometimes a new outfit. Gems buy more looks.</p>
+    <button class="btn ${relax ? "green" : "gold"} wide" type="button" data-action="relax">${relax ? "Relax mode is on" : "Turn on Relax mode (no timer)"}</button>
     <button class="btn gold wide" type="button" data-action="watch-story">Watch story</button>
     <button class="btn purple wide" type="button" data-action="planets">Back to the planets</button>
   </section>${dock("map")}`;
@@ -797,7 +832,7 @@ function questionInner(q, explained, auto = false) {
   const choices = S.question?.choices || S.review?.choices || [];
   const colors = ["pink", "blue", "green", "purple"];
   const choiceHTML = q.type === "mc"
-    ? `<div class="choices">${choices.map((choice, index) => {
+    ? `<div class="choices grid-2x2">${choices.map((choice, index) => {
       const shown = displayChoice(q, choice);
       let mark = "";
       if (explained && choice === q.answer) mark = "correct";
@@ -806,7 +841,7 @@ function questionInner(q, explained, auto = false) {
       return `<button class="choice ${colors[index % 4]} ${shown.length > 28 ? "long" : ""} ${mark}" type="button" data-choice="${index}" ${explained ? "disabled" : ""}>${esc(shown)}</button>`;
     }).join("")}</div>`
     : `<div class="draft" aria-live="polite">${esc((S.question || S.review).draft || "") || " "}</div>
-      <div class="pad">${["1","2","3","4","5","6","7","8","9", q.answerFormat === "fraction" ? "/" : "C", "0", "⌫"].map((key) => `<button class="btn ${"blue"}" type="button" data-key="${key === "⌫" ? "back" : key === "C" ? "clear" : key}" ${explained ? "disabled" : ""}>${key}</button>`).join("")}</div>
+      <div class="pad big-pad">${["1","2","3","4","5","6","7","8","9", q.answerFormat === "fraction" ? "/" : "C", "0", "⌫"].map((key) => `<button class="btn ${"blue"}" type="button" data-key="${key === "⌫" ? "back" : key === "C" ? "clear" : key}" ${explained ? "disabled" : ""}>${key}</button>`).join("")}</div>
       ${q.answerFormat === "fraction" ? `<button class="btn gold wide" type="button" data-key="space" ${explained ? "disabled" : ""}>space</button><p>Type a fraction like 3/4 or a mixed number like 1 3/4.</p>` : ""}
       <button class="btn green wide" type="button" data-action="submit-number" ${explained ? "disabled" : ""}>Check</button>`;
   const picked = S.question?.picked ?? S.review?.picked;
@@ -817,11 +852,34 @@ function questionInner(q, explained, auto = false) {
   const seconds = Math.max(0, Math.ceil(((S.question || S.review)?.left || 0) / 1000));
   const total = (S.question || S.review)?.total || TIME_LIMIT[q.difficulty] * 1000;
   const left = (S.question || S.review)?.left ?? total;
-  const circ = 201;
-  const offset = circ * (1 - Math.max(0, left) / total);
+  const pct = Math.max(0, Math.min(100, (left / total) * 100));
   const warn = left / total < 0.45 ? "warn" : "";
   const danger = left / total < 0.2 ? "danger" : "";
-  return `${figure}<div class="q-row"><div><p class="prompt">${esc(q.prompt)}</p></div><div class="timer ${warn} ${danger}"><svg viewBox="0 0 80 80"><circle class="track" cx="40" cy="40" r="32"/><circle class="prog" cx="40" cy="40" r="32" stroke-dasharray="${circ}" stroke-dashoffset="${offset}"/></svg><b>${seconds}s</b></div></div>${choiceHTML}${explain}`;
+  const relax = getRelax();
+  const timer = relax
+    ? `<div class="timer-bar relax"><b>Relax mode</b></div>`
+    : `<div class="timer-bar ${warn} ${danger}"><i style="width:${pct}%"></i><b>${seconds}s</b></div>`;
+  return `${timer}<p class="prompt">${esc(q.prompt)}</p>${figure}${choiceHTML}${explain}`;
+}
+
+function refreshTray() {
+  const tray = document.querySelector(".booster-tray");
+  if (!tray) return;
+  const wrap = document.createElement("div");
+  wrap.innerHTML = boosterTrayHTML();
+  tray.replaceWith(wrap.firstElementChild);
+}
+
+function boosterTrayHTML() {
+  const ready = S.run?.boostReady;
+  const cue = S.run?.boostCue;
+  const pending = S.run?.pendingBooster;
+  return `<div class="booster-tray">${BOOSTERS.map((item) => {
+    const lit = ready === item.id || pending === item.id || cue === item.id;
+    return `<button class="booster ${lit ? "ready" : "locked"} ${cue === item.id ? "cue" : ""}" type="button" data-action="booster" data-boost="${item.id}" aria-label="${item.name}">
+      <span class="booster-art">${powerArt(item.id)}</span><small>${esc(item.name)}</small>
+    </button>`;
+  }).join("")}</div>`;
 }
 
 function levelHTML() {
@@ -831,10 +889,11 @@ function levelHTML() {
   return `<section class="level-screen candy-stage" style="background-image:url('${picture}')"><div class="scene-wash"></div>
     <header class="level-top">${playerChip(S.profile)}<div class="ribbon level-title">${esc(kingdom.name)} - Level ${level.n}</div><span class="gem-count">${gemSVG(22)} <b data-gems>${S.profile.gems}</b></span>${soundButton()}</header>
     <div class="hud"><div class="moves-pill">MOVES LEFT<b data-moves>${S.run.state.movesLeft}</b></div><div class="goal-pill"><small>${esc(level.goal.label)}</small><div class="bar"><span data-goal-bar></span></div><b data-goal></b></div></div>
-    <p style="text-align:center;margin:4px 0;font-weight:700">${esc(level.name)} · ${esc(level.blurb)}</p>
+    <p class="level-blurb">${esc(level.name)} · ${esc(level.blurb)}</p>
     <div class="board-wrap"><div class="board"></div></div>
-    <div id="qcard"></div>
+    ${boosterTrayHTML()}
     <div class="float-actions"><button class="round-btn back" type="button" data-action="leave" aria-label="Back to map">←</button><button class="btn gold tiny" type="button" data-action="hint">Hint</button></div>
+    <div id="qoverlay" class="q-overlay" hidden><div id="qcard" class="qcard"></div></div>
   </section>`;
 }
 
@@ -850,7 +909,7 @@ function render() {
       if (S.screen !== "level" || !S.run) return;
       syncBoard(S.run.state.grid, true);
       updateHUD();
-      if (!S.profile.tutorial) overlay(`<div class="modal-back"><div class="modal"><h2>Match three!</h2><p>Swipe candies. A locked bomb needs a math answer before it will pop.</p><button class="btn pink wide" type="button" data-action="close-tutorial">Got it</button></div></div>`);
+      if (!S.profile.tutorial) overlay(`<div class="modal-back"><div class="modal"><h2>Match three!</h2><p>Swipe candies to make a match. Match four for a Ribbon Candy. Solve a question to fire a special or to use a booster.</p><button class="btn pink wide" type="button" data-action="close-tutorial">Got it</button></div></div>`);
     });
     return;
   }
@@ -873,62 +932,112 @@ function updateHUD() {
   const bar = document.querySelector("[data-goal-bar]");
   if (!moves) return;
   moves.textContent = state.movesLeft;
-  if (level.goal.type === "clear") goal.textContent = `${state.goal.have} / ${state.goal.target}`;
-  else goal.textContent = `${state.score.toLocaleString("en-US")} / ${level.goal.target.toLocaleString("en-US")}`;
-  const pct = level.goal.type === "clear" ? state.goal.have / state.goal.target : Math.min(1, state.score / level.goal.target);
+  if (level.goal.type === "clear" || level.goal.type === "treats" || level.goal.type === "icing") {
+    goal.textContent = `${state.goal.have} / ${state.goal.target}`;
+  } else goal.textContent = `${state.score.toLocaleString("en-US")} / ${level.goal.target.toLocaleString("en-US")}`;
+  const pct = (level.goal.type === "clear" || level.goal.type === "treats" || level.goal.type === "icing")
+    ? state.goal.have / Math.max(1, state.goal.target)
+    : Math.min(1, state.score / level.goal.target);
   bar.style.width = `${Math.round(pct * 100)}%`;
+}
+
+function boardMetrics() {
+  const cols = S.run?.state.cols || 9;
+  const rows = S.run?.state.rows || 9;
+  const wrap = document.querySelector(".board-wrap");
+  if (!wrap || wrap.clientWidth < 40 || wrap.clientHeight < 40) return { tile: 0, width: 0, height: 0, rows, cols };
+  const tile = Math.max(28, Math.floor(Math.min(wrap.clientWidth / cols, (wrap.clientHeight - 12) / rows)));
+  return { tile, width: cols * tile, height: rows * tile, rows, cols };
+}
+
+function setAsking(on) {
+  document.querySelector(".level-screen")?.classList.toggle("asking", Boolean(on));
+  document.documentElement.classList.toggle("quiz-open", Boolean(on));
+  document.body.classList.toggle("quiz-open", Boolean(on));
+  let overlay = document.getElementById("qoverlay");
+  if (overlay && overlay.parentElement !== document.body) {
+    document.body.appendChild(overlay);
+  }
+  if (overlay) overlay.hidden = !on;
+  if (!on) {
+    const host = document.getElementById("qcard");
+    if (host) {
+      host.innerHTML = "";
+      host.classList.remove("pop-in", "correct-burst", "wrong-shake");
+    }
+  }
 }
 
 function syncBoard(grid, instant = false) {
   const board = document.querySelector(".board");
-  if (!board) return;
-  const size = board.clientWidth / 8;
-  if (!size) {
+  if (!board || !S.run) return;
+  const { tile, width, height, rows, cols } = boardMetrics();
+  if (!tile) {
     S.syncTries = (S.syncTries || 0) + 1;
     if (S.syncTries < 8) requestAnimationFrame(() => syncBoard(grid, instant));
     return;
   }
   S.syncTries = 0;
+  board.style.width = `${width}px`;
+  board.style.height = `${height}px`;
   board.classList.toggle("instant", instant);
   const existing = new Map([...board.querySelectorAll(".tile")].map((el) => [el.dataset.id, el]));
   const seen = new Set();
-  for (let r = 0; r < 8; r++) {
-    for (let c = 0; c < 8; c++) {
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
       const cell = grid[r][c];
+      if (cell.hole) continue;
       const id = String(cell.id);
       seen.add(id);
       let el = existing.get(id);
-      const transform = `translate(${c * size}px, ${r * size}px)`;
+      const transform = `translate(${c * tile}px, ${r * tile}px)`;
       if (!el) {
         el = document.createElement("button");
         el.className = "tile";
         el.type = "button";
         el.dataset.id = id;
         el.innerHTML = candySVG(cell);
-        el.style.width = `${size}px`;
-        el.style.height = `${size}px`;
+        el.style.width = `${tile}px`;
+        el.style.height = `${tile}px`;
         board.appendChild(el);
-        el.style.transform = instant ? transform : `translate(${c * size}px, ${(r - 8) * size}px)`;
+        el.style.transform = instant ? transform : `translate(${c * tile}px, ${(r - rows) * tile}px)`;
         if (!instant) requestAnimationFrame(() => { el.style.transform = transform; });
       } else {
-        el.style.width = `${size}px`;
-        el.style.height = `${size}px`;
+        el.style.width = `${tile}px`;
+        el.style.height = `${tile}px`;
         el.style.transform = transform;
-        if (el.dataset.kind !== `${cell.type}:${cell.special || ""}`) {
+        if (el.dataset.kind !== `${cell.type}:${cell.special || ""}:${cell.icing || 0}:${cell.treat ? 1 : 0}`) {
           el.innerHTML = candySVG(cell);
         }
       }
-      el.dataset.kind = `${cell.type}:${cell.special || ""}`;
+      el.dataset.kind = `${cell.type}:${cell.special || ""}:${cell.icing || 0}:${cell.treat ? 1 : 0}`;
       el.dataset.r = String(r);
       el.dataset.c = String(c);
       el.classList.toggle("selected", Boolean(S.selected && S.selected.r === r && S.selected.c === c));
+      const hinted = Boolean(S.hintMove && ((S.hintMove.r1 === r && S.hintMove.c1 === c) || (S.hintMove.r2 === r && S.hintMove.c2 === c)));
+      el.classList.toggle("hint-glow", hinted);
     }
   }
   for (const [id, el] of existing) {
-    if (!seen.has(id)) {
+    if (!seen.has(id) && !el.classList.contains("lock-badge") && !el.classList.contains("hint-arrow")) {
       el.classList.add("burst");
       setTimeout(() => el.remove(), 180);
     }
+  }
+  let arrow = board.querySelector(".hint-arrow");
+  if (S.hintMove) {
+    if (!arrow) {
+      arrow = document.createElement("div");
+      arrow.className = "hint-arrow";
+      board.appendChild(arrow);
+    }
+    const midX = ((S.hintMove.c1 + S.hintMove.c2) / 2) * tile + tile / 2;
+    const midY = ((S.hintMove.r1 + S.hintMove.r2) / 2) * tile + tile / 2;
+    const horizontal = S.hintMove.r1 === S.hintMove.r2;
+    arrow.textContent = horizontal ? "↔" : "↕";
+    arrow.style.transform = `translate(${midX - 16}px, ${midY - 16}px)`;
+  } else {
+    arrow?.remove();
   }
   if (instant) requestAnimationFrame(() => board.classList.remove("instant"));
   placeLock();
@@ -938,37 +1047,73 @@ function placeLock() {
   const board = document.querySelector(".board");
   if (!board || !S.run) return;
   let badge = board.querySelector(".lock-badge");
-  if (!S.run.lock) {
+  if (!S.run.lock?.cellId) {
     badge?.remove();
     return;
   }
   const pos = findCell(S.run.lock.cellId);
   if (!pos) return;
-  const size = board.clientWidth / 8;
+  const { tile } = boardMetrics();
   if (!badge) {
     badge = document.createElement("div");
     badge.className = "lock-badge";
     board.appendChild(badge);
   }
-  badge.style.width = `${size}px`;
-  badge.style.height = `${size}px`;
-  badge.style.transform = `translate(${pos.c * size}px, ${pos.r * size}px)`;
-  badge.innerHTML = `<div class="power-glow">${powerArt(S.run.lock.power)}<svg viewBox="0 0 32 32" width="42%" height="42%"><rect x="7" y="14" width="18" height="13" rx="3" fill="#5a3874"/><path d="M11 14v-3a5 5 0 0 1 10 0v3" fill="none" stroke="#ffd45a" stroke-width="2.4"/><circle cx="16" cy="20" r="1.6" fill="#ffd45a"/></svg></div>`;
+  badge.style.width = `${tile}px`;
+  badge.style.height = `${tile}px`;
+  badge.style.transform = `translate(${pos.c * tile}px, ${pos.r * tile}px)`;
+  badge.innerHTML = `<div class="power-glow">${powerArt(S.run.lock.power)}<svg viewBox="0 0 32 32" width="42%" height="42%"><rect x="7" y="14" width="18" height="13" rx="3" fill="#5a3874"/><path d="M11 14v-3a5 5 0 0 1 10 0v3" fill="none" stroke="#ffd45a" stroke-width="2.4"/><circle cx="16" cy="20" r="1.6" fill="#ffd45a"/></svg><div class="lock-arrow" aria-hidden="true">▼</div></div><div class="lock-caption">Tap the lock!</div>`;
 }
 
 function findCell(id) {
   const grid = S.run?.state.grid;
   if (!grid) return null;
-  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) if (grid[r][c].id === id) return { r, c, cell: grid[r][c] };
+  for (let r = 0; r < S.run.state.rows; r++) {
+    for (let c = 0; c < S.run.state.cols; c++) if (grid[r][c].id === id) return { r, c, cell: grid[r][c] };
+  }
   return null;
 }
 
 function keepLock() {
-  if (!S.run?.lock) return;
+  if (!S.run?.lock?.cellId) return;
   if (!findCell(S.run.lock.cellId)) {
-    const cells = S.run.state.grid.flat();
+    const cells = S.run.state.grid.flat().filter((cell) => !cell.hole);
+    if (!cells.length) {
+      S.run.lock = null;
+      return;
+    }
     S.run.lock.cellId = cells[Math.floor(Math.random() * cells.length)].id;
   }
+}
+
+async function playSparkle(state) {
+  S.busy = true;
+  S.run.state = state;
+  updateHUD();
+  toast("Sparkle Finish!");
+  audio.cheer();
+  const skip = reducedMotion();
+  let guard = 0;
+  while (S.run && S.run.state.status === "sparkle" && guard++ < 40) {
+    const step = sparkleStep(S.run.state);
+    for (const phase of step.phases || []) {
+      audio.match(phase.clearIds?.length || 3, 1);
+      syncBoard(phase.grid);
+      if (!skip) await wait(160);
+    }
+    S.run.state = step.state;
+    syncBoard(S.run.state.grid, true);
+    updateHUD();
+    if (skip) {
+      while (S.run.state.status === "sparkle") {
+        const more = sparkleStep(S.run.state);
+        S.run.state = more.state;
+      }
+      break;
+    }
+  }
+  S.busy = false;
+  if (S.run?.state.status === "won") onWin();
 }
 
 async function playResult(result) {
@@ -979,6 +1124,7 @@ async function playResult(result) {
     await wait(170);
   }
   for (const [combo, phase] of (result.phases || []).entries()) {
+    if (phase.toast) toast(phase.toast);
     audio.match(phase.clearIds.length, combo + 1);
     syncBoard(phase.grid);
     await wait(210);
@@ -989,28 +1135,49 @@ async function playResult(result) {
   keepLock();
   updateHUD();
   S.busy = false;
+  if (result.state.status === "sparkle") return playSparkle(result.state);
   if (result.state.status === "won") return onWin();
   if (result.state.status === "lost") return showLose();
-  maybeSpawn();
+  maybeUnlockBooster();
 }
 
 async function onSwap(r1, c1, r2, c2) {
   if (!S.run || S.busy || S.question || S.modal) return;
-  if (r2 < 0 || c2 < 0 || r2 > 7 || c2 > 7) return;
-  const result = trySwap(S.run.state, r1, c1, r2, c2);
+  const rows = S.run.state.rows;
+  const cols = S.run.state.cols;
+  if (r2 < 0 || c2 < 0 || r2 >= rows || c2 >= cols) return;
+  const a = S.run.state.grid[r1][c1];
+  const b = S.run.state.grid[r2][c2];
+  if (!a || !b || a.hole || b.hole) return;
+  const free = S.run.pendingBooster === "freeswap";
+  if ((isSpecialKind(a.special) || isSpecialKind(b.special)) && !S.run.specialArmed && !free) {
+    S.run.pendingSwap = { r1, c1, r2, c2 };
+    const kind = a.special || b.special;
+    openQuestion(null, { power: "special", title: specialName(kind) });
+    return;
+  }
+  if (free) S.run.pendingBooster = null;
+  const result = trySwap(S.run.state, r1, c1, r2, c2, { free });
   S.selected = null;
+  S.hintMove = null;
   if (!result.ok) {
     if (result.reason === "nomatch") audio.bad();
     syncBoard(S.run.state.grid, true);
     return;
   }
-  S.run.movesUsed = (S.run.movesUsed || 0) + 1;
+  S.run.movesUsed = (S.run.movesUsed || 0) + (free ? 0 : 1);
   await playResult(result);
 }
 
 function selectTile(r, c) {
   if (!S.run || S.busy || S.question) return;
   const cell = S.run.state.grid[r][c];
+  if (!cell || cell.hole) return;
+  if (S.run.pendingBooster === "hammer") {
+    S.run.pendingBooster = null;
+    playResult(breakOne(S.run.state, r, c));
+    return;
+  }
   if (S.run.lock && S.run.lock.cellId === cell.id) {
     openQuestion();
     return;
@@ -1031,17 +1198,12 @@ function selectTile(r, c) {
   syncBoard(S.run.state.grid, true);
 }
 
-function maybeSpawn() {
-  if (!S.run || S.run.lock || S.run.movesUsed < 2 || S.run.state.status !== "playing" || S.run.state.movesLeft < 3) return;
-  const early = S.run.level.easyStart || (S.run.level.kingdom === "angles" && S.run.level.n <= 2);
-  if (!early && Math.random() > 0.45) return;
-  if (early && S.run.movesUsed > 2 && Math.random() > 0.45) return;
-  const cells = S.run.state.grid.flat();
-  const cell = cells[Math.floor(Math.random() * cells.length)];
-  const power = ["bomb", "line", "color", "shuffle", "moves"][Math.floor(Math.random() * 5)];
-  S.run.lock = { cellId: cell.id, power };
-  placeLock();
-  toast(`A locked ${POWER_LABEL[power].toLowerCase()} appeared. Tap it!`);
+function maybeUnlockBooster() {
+  if (!S.run || S.run.boostReady || S.run.state.status !== "playing") return;
+  if (S.run.movesUsed < 2) return;
+  S.run.boostReady = "hammer";
+  S.run.boostCue = "hammer";
+  refreshTray();
 }
 
 function shuffle(list) {
@@ -1062,41 +1224,55 @@ function openQuestion(forced, options = {}) {
   const q = allowed || source[Math.floor(Math.random() * source.length)];
   S.run.used.add(q.id);
   const choices = options.order === "given" ? [...(q.choices || [])] : shuffle(q.choices || []);
-  S.question = { q, power: S.run.lock?.power || "bomb", total: TIME_LIMIT[q.difficulty] * 1000, left: TIME_LIMIT[q.difficulty] * 1000, choices, draft: "", done: false, picked: null, wasCorrect: false };
+  const power = options.power || S.run.lock?.power || "special";
+  S.question = { q, power, title: options.title || POWER_LABEL[power] || "booster", total: TIME_LIMIT[q.difficulty] * 1000, left: TIME_LIMIT[q.difficulty] * 1000, choices, draft: "", done: false, picked: null, wasCorrect: false };
   audio.harp();
   paintQuestion(false);
-  startTimer(() => resolvePlay(null));
+  const delay = reducedMotion() ? 40 : 300;
+  S.timerDelay = setTimeout(() => {
+    if (!S.question || S.question.done || getRelax()) return;
+    startTimer(() => resolvePlay(null));
+  }, delay);
 }
 
 function paintQuestion(mode) {
   const host = document.getElementById("qcard");
   if (!host || !S.question) return;
-  const power = POWER_LABEL[S.question.power] || "POWER-UP";
-  host.className = "qcard";
+  setAsking(true);
   document.querySelector(".level-screen")?.classList.add("asking");
+  const power = S.question.title || POWER_LABEL[S.question.power] || "booster";
   const explained = mode === "wrong" || mode === "correct";
-  host.innerHTML = `<h3>Solve to unlock the ${power}!</h3>${questionInner(S.question.q, explained, false)}`;
-  if (S.run) requestAnimationFrame(() => S.run && syncBoard(S.run.state.grid, true));
+  host.innerHTML = `<h3>Pip: Solve it! Unlock the ${esc(power)}!</h3>${questionInner(S.question.q, explained, false)}`;
+  host.classList.toggle("correct-burst", mode === "correct");
+  host.classList.toggle("wrong-shake", mode === "wrong");
+  if (!mode) {
+    host.classList.remove("pop-in");
+    if (reducedMotion()) host.classList.add("pop-in");
+    else {
+      requestAnimationFrame(() => host.classList.add("pop-in"));
+      if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(30);
+    }
+  }
 }
 
 function startTimer(onDone) {
   stopTimer();
+  if (getRelax()) return;
   const bucket = () => (S.question ? S.question : S.review);
   S.timer = setInterval(() => {
+    if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
     const item = bucket();
     if (!item || item.phase === "explain" || item.done) return stopTimer();
     item.left -= 100;
-    const timer = document.querySelector(".timer");
-    if (timer) {
+    const bar = document.querySelector(".timer-bar i");
+    const label = document.querySelector(".timer-bar b");
+    const wrap = document.querySelector(".timer-bar");
+    if (wrap && !wrap.classList.contains("relax")) {
       const total = item.total;
-      const circ = 201;
-      const offset = circ * (1 - Math.max(0, item.left) / total);
-      const prog = timer.querySelector(".prog");
-      if (prog) prog.setAttribute("stroke-dashoffset", String(offset));
-      const label = timer.querySelector("b");
+      if (bar) bar.style.width = `${Math.max(0, (item.left / total) * 100)}%`;
       if (label) label.textContent = `${Math.max(0, Math.ceil(item.left / 1000))}s`;
-      timer.classList.toggle("warn", item.left / total < 0.45);
-      timer.classList.toggle("danger", item.left / total < 0.2);
+      wrap.classList.toggle("warn", item.left / total < 0.45);
+      wrap.classList.toggle("danger", item.left / total < 0.2);
     }
     if (item.left <= 0) onDone();
   }, 100);
@@ -1127,9 +1303,11 @@ function resolvePlay(raw) {
 async function activate(power) {
   if (!S.run) return;
   const state = S.run.state;
-  const pos = S.run.lock ? findCell(S.run.lock.cellId) : null;
+  setAsking(false);
   S.run.lock = null;
+  S.run.boostCue = null;
   placeLock();
+  refreshTray();
   if (power === "moves") {
     S.run.state = grantMoves(state, 5);
     updateHUD();
@@ -1142,6 +1320,24 @@ async function activate(power) {
     toast("Shuffled!");
     return;
   }
+  if (power === "hammer") {
+    S.run.pendingBooster = "hammer";
+    toast("Tap a candy to smash it!");
+    return;
+  }
+  if (power === "freeswap") {
+    S.run.pendingBooster = "freeswap";
+    toast("Swap any two neighbors!");
+    return;
+  }
+  if (power === "special") {
+    S.run.specialArmed = true;
+    const pending = S.run.pendingSwap;
+    S.run.pendingSwap = null;
+    if (pending) await onSwap(pending.r1, pending.c1, pending.r2, pending.c2);
+    return;
+  }
+  const pos = findCell(S.run.lock?.cellId);
   if (!pos) return;
   const ids = cellsInBurst(state, pos.r, pos.c, power);
   await playResult(clearCells(state, ids));
@@ -1151,13 +1347,12 @@ function closeWrongPower() {
   S.question = null;
   if (S.run) {
     S.run.lock = null;
+    S.run.pendingSwap = null;
     placeLock();
   }
-  const host = document.getElementById("qcard");
-  if (host) host.innerHTML = "";
-  document.querySelector(".level-screen")?.classList.remove("asking");
+  setAsking(false);
   if (S.run) requestAnimationFrame(() => S.run && syncBoard(S.run.state.grid, true));
-  toast("The power-up fizzled.");
+  toast("It stays locked. Try again after you read the answer.");
 }
 
 function onWin() {
@@ -1254,12 +1449,14 @@ function startLevel(id) {
   }
   S.kingdom = level.kingdom;
   S.world = level.world;
-  S.run = { level, state: createState(level, (Date.now() + level.n * 97) >>> 0), used: new Set(), lock: null, movesUsed: 0 };
+  S.run = { level, state: createState(level, (Date.now() + level.n * 97) >>> 0), used: new Set(), lock: null, movesUsed: 0, specialArmed: false, boostReady: null, boostCue: null, pendingBooster: null, pendingSwap: null };
   S.question = null;
   S.selected = null;
+  S.hintMove = null;
   S.celebrate = null;
   S.screen = "level";
   overlay("");
+  setAsking(false);
   render();
 }
 
@@ -1360,6 +1557,7 @@ function typeKey(key) {
 }
 
 function go(screen) {
+  setAsking(false);
   if (screen === "shop") S.profile.freshItem = null;
   S.screen = screen;
   if (screen !== "review") S.review = null;
@@ -1455,8 +1653,13 @@ function onClick(event) {
     }
     S.kingdom = kingdom.id;
     S.world = kingdom.world;
-    if (!S.profile.seenKingdoms[kingdom.id]) openTale("kingdom");
-    else go("map");
+    if (!S.profile.seenKingdoms[kingdom.id]) {
+      if (!S.profile.tutorial) {
+        S.profile.seenKingdoms[kingdom.id] = true;
+        save();
+        go("map");
+      } else openTale("kingdom");
+    } else go("map");
   } else if (action === "planet-story") openTale("planet", "kingdoms");
   else if (action === "kingdom-story") openTale("kingdom", "map");
   else if (action === "tale-skip") finishTale();
@@ -1525,6 +1728,7 @@ function onClick(event) {
   else if (action === "give-up") {
     S.run = null;
     S.question = null;
+    setAsking(false);
     go("map");
   } else if (action === "retry") startLevel(S.run.level.id);
   else if (action === "close-tutorial") {
@@ -1535,9 +1739,10 @@ function onClick(event) {
     if (!S.run || S.busy || S.question) return;
     const move = hint(S.run.state);
     if (!move) return toast("No move found. A shuffle would help.");
-    S.selected = { r: move.r1, c: move.c1 };
+    S.selected = null;
+    S.hintMove = move;
     syncBoard(S.run.state.grid, true);
-    toast("Try the glowing candy.");
+    toast("Swap the two glowing candies.");
   } else if (action === "show-me") {
     if (S.question) resolvePlay("__show__");
     else if (S.review) answerReview("__show__");
@@ -1552,9 +1757,7 @@ function onClick(event) {
         const power = S.question.power;
         const badges = S.question.badges || [];
         S.question = null;
-        const host = document.getElementById("qcard");
-        if (host) host.innerHTML = "";
-        document.querySelector(".level-screen")?.classList.remove("asking");
+        setAsking(false);
         if (badges.length) toast(`Badge: ${BADGES.find((badge) => badge.id === badges[0])?.name || badges[0]}`);
         activate(power);
       } else closeWrongPower();
@@ -1562,6 +1765,13 @@ function onClick(event) {
   } else if (action === "submit-number") {
     if (S.question) resolvePlay(S.question.draft);
     else if (S.review) answerReview(S.review.draft);
+  } else if (action === "relax") {
+    setRelax(!getRelax());
+    render();
+  } else if (action === "booster") {
+    if (!S.run || S.busy || S.question) return;
+    const id = button.dataset.boost;
+    openQuestion(null, { power: id, title: POWER_LABEL[id] || id });
   } else if (action === "tab") {
     S.shopTab = button.dataset.tab;
     render();
@@ -1569,7 +1779,9 @@ function onClick(event) {
     S.draftBase = button.dataset.base === "boy" ? "boy" : "girl";
     render();
   } else if (action === "base-equip") {
-    S.profile.avatar.base = button.dataset.base === "boy" ? "boy" : "girl";
+    const base = button.dataset.base === "boy" ? "boy" : "girl";
+    S.profile.avatar.base = base;
+    S.profile.avatar.hairStyle = mapHairStyle(S.profile.avatar.hairStyle, base);
     save();
     render();
   } else if (action === "skin") {
@@ -1581,7 +1793,8 @@ function onClick(event) {
     const result = buyItem(S.profile, item);
     save();
     render();
-    if (!result.ok) toast(`You need ${item.price - S.profile.gems} more gems.`);
+    if (!result.ok && result.reason === "stars") toast(`Earn ${item.needStars} stars to unlock ${item.name}.`);
+    else if (!result.ok) toast(`You need ${item.price - S.profile.gems} more gems.`);
     else if (!result.equipped) {
       toast(`${item.name} is yours!`);
       if (item.price > 0) submitBoard();

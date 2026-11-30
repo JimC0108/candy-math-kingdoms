@@ -104,12 +104,13 @@ test("new profiles use the 400-gem certificate goal", () => {
   assert(CERT_GOAL === 400, "goal should be 400");
 });
 
-test("Angle Arch levels 1–2 are shorter and easy only", () => {
+test("Angle Arch levels 1–2 are shorter, easy only, and not score-only", () => {
   const one = LEVELS.find((level) => level.id === "k-angles-1");
   const two = LEVELS.find((level) => level.id === "k-angles-2");
   assert(one.moves <= 10 && two.moves <= 10 && one.moves >= 8 && two.moves >= 8, "8–10 moves");
-  assert(one.goal.target <= 400 && two.goal.target <= 400, "targets at most 400");
   assert(one.difficulties.join() === "easy" && two.difficulties.join() === "easy", "easy only");
+  assert(one.goal.type !== "score" && two.goal.type !== "score", "icing or collect goals so a lucky cascade cannot finish in 2 swaps");
+  assert(one.rows <= 8 && two.rows <= 8, "early boards are smaller than 9×9");
 });
 
 console.log(`${passed} passed, ${failed} failed`);

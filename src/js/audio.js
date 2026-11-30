@@ -1,11 +1,33 @@
 const SETTINGS_KEY = "cmq-settings-v1";
 
-function loadMuted() {
+function loadSettings() {
   try {
-    return JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}").muted === true;
+    return { muted: false, relax: false, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}") };
   } catch {
-    return false;
+    return { muted: false, relax: false };
   }
+}
+
+function saveSettings(patch) {
+  const next = { ...loadSettings(), ...patch };
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(next));
+  } catch {
+    /* Private mode can reject storage. The setting still applies for this visit. */
+  }
+  return next;
+}
+
+function loadMuted() {
+  return loadSettings().muted === true;
+}
+
+export function getRelax() {
+  return loadSettings().relax === true;
+}
+
+export function setRelax(value) {
+  return saveSettings({ relax: Boolean(value) }).relax;
 }
 
 function prefersReducedMotion() {
@@ -122,11 +144,7 @@ export function createAudio() {
     toggle() {
       muted = !muted;
       if (muted) stopMusic();
-      try {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify({ muted }));
-      } catch {
-        /* Private mode can reject storage. Mute still applies for this visit. */
-      }
+      saveSettings({ muted });
       if (!muted && unlocked) setScene(scene, true);
       return muted;
     },
