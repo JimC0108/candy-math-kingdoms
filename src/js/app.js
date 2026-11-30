@@ -38,6 +38,8 @@ const S = {
   formError: "",
   firstVisit: false,
   modal: null,
+  storyStep: 0,
+  storyReplay: "",
 };
 
 const leaderboard = createLeaderboard(resolveConfig(), () => S.db.profiles);
@@ -122,7 +124,7 @@ function playerChip(profile) {
 }
 
 function dock(active) {
-  const items = [["review", "Quests"], ["shop", "Customize"], ["map", "Map"]];
+  const items = [["review", "Quests"], ["shop", "Customize"], ["planets", "Planets"]];
   return `<nav class="dock">${items.map(([id, label]) => `<button type="button" data-action="${id}" class="${active === id ? "active" : ""}">${label}</button>`).join("")}</nav>`;
 }
 
@@ -197,11 +199,64 @@ function greetHTML() {
     <h1>${hello}, ${esc(profile.name)}!</h1>
     <p class="rank-pill">${esc(rankOf(profile).name)}</p>
     <p>${S.firstVisit ? "This explorer is yours. Win levels, earn gems, and dress them up." : "Your stars, gems, and outfit were waiting here."}</p>
-    <button class="btn pink wide" type="button" data-action="map">Let's play!</button>
+    <button class="btn pink wide" type="button" data-action="planets">Let's play!</button>
   </section>`;
 }
 
 const NODES = [[22, 78], [40, 64], [24, 52], [42, 40], [62, 30], [44, 20], [66, 14], [82, 28], [64, 44], [82, 58]];
+
+const STORY = [
+  { image: "story-1-galaxy.jpg", text: "Far beyond the clouds, three planets glow in the Candy Galaxy: sweet Sugarnova, leafy Fructara, and sparkling Crystallis." },
+  { image: "story-2-fog.jpg", text: "One day the grumpy Muddle Fog drifted in and scrambled every number! The kingdoms lost their colors, and the candies stopped shining." },
+  { image: "story-3-launch.jpg", text: "Only a Math Explorer can clear the fog. Every correct answer pops a power-up and brings a kingdom's color back!" },
+  { image: "planet-1-sugarnova.jpg", sky: true, text: "{name}, your adventure begins on Sugarnova. Solve, match, and collect gems to win new outfits along the way!" },
+  { image: "story-1-galaxy.jpg", start: true, text: "Free all the kingdoms to light up each planet. Ready, explorer? Let's go!" },
+];
+
+function storyHTML() {
+  const slide = STORY[S.storyStep] || STORY[0];
+  const text = slide.text.replaceAll("{name}", S.profile.name);
+  const sky = slide.sky ? " story-sky" : "";
+  return `${topbar()}<section class="story${sky}" style="background-image:url('${spriteURL(slide.image)}')">
+    <div class="story-card">
+      <p>${esc(text)}</p>
+      <div class="story-actions">
+        <button class="btn purple" type="button" data-action="story-skip">Skip</button>
+        ${slide.start
+          ? `<button class="btn pink" type="button" data-action="story-next">Start adventure</button>`
+          : `<button class="btn pink" type="button" data-action="story-next">Next</button>`}
+      </div>
+    </div>
+  </section>`;
+}
+
+function finishStory() {
+  const back = S.storyReplay;
+  S.storyReplay = "";
+  if (back) {
+    S.screen = back;
+  } else {
+    S.profile.seenStory = true;
+    S.world = 1;
+    S.screen = "map";
+    save();
+  }
+  render();
+}
+
+function planetsHTML() {
+  const profile = S.profile;
+  const sugarnovaStars = worldStars(profile, 1);
+  const cards = WORLDS.map((world) => {
+    const locked = world.locked || (world.id === 2 && sugarnovaStars < 8);
+    const note = world.locked ? "Coming soon" : world.id === 2 && locked ? "Earn 8 stars on Sugarnova" : world.tagline;
+    return `<button class="planet-card ${locked ? "locked" : ""}" type="button" data-action="pick-planet" data-world="${world.id}">
+      <img src="${spriteURL(world.art)}" alt="">
+      <span><strong>${esc(world.title)}</strong><small>${esc(note)}</small></span>
+    </button>`;
+  }).join("");
+  return `${topbar()}<section class="sheet"><h1>Candy Galaxy</h1><p>Pick a planet. Each kingdom is one topic to clear.</p><div class="planet-grid">${cards}</div></section>${dock("planets")}`;
+}
 
 function mapHTML() {
   const profile = S.profile;
@@ -216,7 +271,7 @@ function mapHTML() {
     const stars = profile.levels[level.id]?.stars || 0;
     const open = level.n === 1 || (profile.levels[levels[index - 1].id]?.stars > 0);
     const starRow = `<span class="node-stars">${[1, 2, 3].map((n) => starSVG(n <= stars)).join("")}</span>`;
-    return `<button class="node ${colors[index % 3]} ${level.id === current.id ? "current" : ""} ${open ? "" : "locked"}" style="left:${x}%;top:${y}%" type="button" data-action="level" data-id="${level.id}" aria-label="${esc(level.name)}">${open ? level.n : "🔒"}${stars ? starRow : ""}</button>`;
+    return `<button class="node ${colors[index % 3]} ${level.id === current.id ? "current" : ""} ${open ? "" : "locked"}" style="left:${x}%;top:${y}%" type="button" data-action="level" data-id="${level.id}" aria-label="${esc(level.name)}">${open ? level.n : "🔒"}${stars ? starRow : ""}<span class="node-name">${esc(level.name)}</span></button>`;
   }).join("");
   const hero = NODES[current.n - 1];
   const picture = spriteURL(sceneFile(profile.avatar.background, S.world));
@@ -224,9 +279,7 @@ function mapHTML() {
     <div class="map-layout">
       <div>
         <div class="world-banners">
-          <button class="ribbon wood ${S.world === 1 ? "" : "alt"}" type="button" data-action="world" data-world="1"><span>World 1: Number Kingdom<small>Term 1 · angles, shapes, and giant numbers</small></span></button>
-          <button class="ribbon wood ${S.world === 2 ? "" : "alt"} ${unlockedWorld ? "" : "locked"}" type="button" data-action="world" data-world="2"><span>World 2: Fraction Forest<small>${unlockedWorld ? "Term 2 · MDAS, measures, and fractions" : "Locked · earn 8 stars in Number Kingdom"}</small></span></button>
-          ${unlockedWorld ? "" : `<div class="chain-lock" aria-hidden="true"><svg viewBox="0 0 200 54" width="168" height="46"><path d="M6 28h70M124 28h70" stroke="#c5ccd6" stroke-width="7" stroke-linecap="round"/><path d="M14 28c0-10 10-10 10 0M32 28c0-10 10-10 10 0M50 28c0-10 10-10 10 0M138 28c0-10 10-10 10 0M156 28c0-10 10-10 10 0" fill="none" stroke="#eef2f7" stroke-width="3"/><rect x="78" y="16" width="44" height="30" rx="6" fill="#f4f7fb" stroke="#4a2d66" stroke-width="3"/><path d="M90 18v-7a10 10 0 0 1 20 0v7" fill="none" stroke="#4a2d66" stroke-width="3.5"/><circle cx="100" cy="31" r="4" fill="#4a2d66"/></svg></div>`}
+          <button class="ribbon wood" type="button" data-action="planets"><span>${esc(world.title)}<small>${esc(world.tagline)}</small></span></button>
         </div>
         <div class="scene" style="background-image:url('${picture}')">
           <svg class="scene-art" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
@@ -239,13 +292,13 @@ function mapHTML() {
           <div class="hero" style="left:${hero[0]}%;top:${hero[1]}%">${chibiSVG(profile.avatar, 92)}</div>
         </div>
         <div class="float-actions">
-          <button class="round-btn back" type="button" data-action="login" aria-label="Switch player">←</button>
+          <button class="round-btn back" type="button" data-action="planets" aria-label="Planets">←</button>
           <button class="round-btn help" type="button" data-action="help" aria-label="How to play">?</button>
         </div>
       </div>
       ${gemPanel(profile)}
     </div>
-    ${dock("map")}`;
+    ${dock("planets")}`;
 }
 
 function topbar() {
@@ -318,6 +371,7 @@ function profileHTML() {
     <h2>Badges</h2>
     <div class="badge-grid">${BADGES.map((badge) => `<div class="badge ${profile.badges.includes(badge.id) ? "" : "off"}"><strong>${esc(badge.name)}</strong><br><small>${esc(badge.desc)}</small></div>`).join("")}</div>
     <button class="btn gold wide" type="button" data-action="cert">Certificate</button>
+    <button class="btn gold wide" type="button" data-action="watch-story">Watch story</button>
     <button class="btn blue wide" type="button" data-action="login">Switch player</button>
   </section>${dock("profile")}`;
 }
@@ -338,7 +392,7 @@ function boardHTML() {
       <button type="button" data-action="board-tab" data-tab="online" class="${S.boardTab === "online" ? "active" : ""}">Everyone</button>
     </div>
     <div class="filters">
-      ${[["all", "All stars"], ["world1", "Number Kingdom"], ["world2", "Fraction Forest"], ["week", "This week"]].map(([id, label]) => `<button type="button" data-action="board-scope" data-scope="${id}" class="${S.boardScope === id ? "active" : ""}">${label}</button>`).join("")}
+      ${[["all", "All stars"], ["world1", "Sugarnova"], ["world2", "Fructara"], ["week", "This week"]].map(([id, label]) => `<button type="button" data-action="board-scope" data-scope="${id}" class="${S.boardScope === id ? "active" : ""}">${label}</button>`).join("")}
     </div>
     ${offlineNote}
     <div class="score-row"><span></span><span>Name</span><span>${starLabel}</span></div>
@@ -350,7 +404,7 @@ function reviewHTML() {
   if (!S.review) {
     const groups = [1, 2].map((term) => {
       const skills = SKILLS.filter((skill) => skill.term === term);
-      return `<h2>${term === 1 ? "Term 1 · Number Kingdom" : "Term 2 · Fraction Forest"}</h2>` + skills.map((skill) => {
+      return `<h2>${term === 1 ? "Term 1 · Sugarnova" : "Term 2 · Fructara"}</h2>` + skills.map((skill) => {
         const pct = mastery(S.profile, skill.id);
         const tries = S.profile.skills[skill.id]?.tries || 0;
         return `<button class="topic" type="button" data-action="practice" data-skill="${skill.id}"><strong>${esc(skill.name)}</strong><span>${tries ? `${pct}%` : "New"}</span><span class="bar"><span style="width:${pct}%"></span></span><small>${esc(skill.lesson)}</small></button>`;
@@ -374,8 +428,9 @@ function helpHTML() {
     <p>Swipe three matching candies. Clear the score before your moves run out.</p>
     <p>A locked power-up shows up at random. Solve the math to use it. A wrong answer or a timeout pops the power-up, then shows the right answer.</p>
     <p>Easy questions give about 20 seconds, medium about 40, and hard multi-step questions about 75.</p>
-    <p>Passed levels pay gems and sometimes a new chibi item. Gems buy more looks.</p>
-    <button class="btn purple wide" type="button" data-action="map">Back to the map</button>
+    <p>Passed kingdoms pay gems and sometimes a new outfit. Gems buy more looks.</p>
+    <button class="btn gold wide" type="button" data-action="watch-story">Watch story</button>
+    <button class="btn purple wide" type="button" data-action="planets">Back to the planets</button>
   </section>${dock("map")}`;
 }
 
@@ -385,7 +440,7 @@ function certHTML() {
   const challenge = challengeView(profile);
   if (profile.challenge.start !== challengeStart) save();
   const ready = challenge.done || profile.badges.includes("gem-certificate");
-  return `${topbar()}<section class="sheet">${ready ? `<article class="cert"><p>Candy Math Kingdoms</p><h1>Gem Challenge Certificate</h1><p>This certifies that</p><h2>${esc(profile.name)}</h2><p>rank ${esc(rankOf(profile).name)}, contributed ${challenge.earned.toLocaleString("en-US")} gems toward the ${challenge.goal.toLocaleString("en-US")} gem challenge.</p></article>` : `<h1>Certificate</h1><p>${esc(profile.name)}, the certificate unlocks at ${challenge.goal.toLocaleString("en-US")} gems in one challenge. You have contributed ${challenge.earned}.</p>`}<button class="btn purple wide" type="button" data-action="map">Back to the map</button></section>${dock("map")}`;
+  return `${topbar()}<section class="sheet">${ready ? `<article class="cert"><p>Candy Galaxy</p><h1>Gem Challenge Certificate</h1><p>This certifies that</p><h2>${esc(profile.name)}</h2><p>rank ${esc(rankOf(profile).name)}, explored Sugarnova and Fructara, and contributed ${challenge.earned.toLocaleString("en-US")} gems toward the ${challenge.goal.toLocaleString("en-US")} gem challenge.</p></article>` : `<h1>Certificate</h1><p>${esc(profile.name)}, the certificate unlocks at ${challenge.goal.toLocaleString("en-US")} gems in one challenge. You have contributed ${challenge.earned}.</p>`}<button class="btn gold wide" type="button" data-action="watch-story">Watch story</button><button class="btn purple wide" type="button" data-action="planets">Back to the planets</button></section>${dock("planets")}`;
 }
 
 function questionInner(q, explained, auto = false) {
@@ -438,9 +493,9 @@ function render() {
   const toastEl = document.getElementById("toast");
   if (toastEl) toastEl.hidden = true;
   const root = document.getElementById("app");
-  const screens = { login: loginHTML, greet: greetHTML, map: mapHTML, shop: shopHTML, profile: profileHTML, board: boardHTML, review: reviewHTML, help: helpHTML, cert: certHTML };
+  const screens = { login: loginHTML, greet: greetHTML, story: storyHTML, planets: planetsHTML, map: mapHTML, shop: shopHTML, profile: profileHTML, board: boardHTML, review: reviewHTML, help: helpHTML, cert: certHTML };
   if (S.screen === "level") {
-    root.innerHTML = `<div class="sky">${levelHTML()}</div>`;
+    root.innerHTML = `<div class="sky playing">${levelHTML()}</div>`;
     requestAnimationFrame(() => {
       if (S.screen !== "level" || !S.run) return;
       syncBoard(S.run.state.grid, true);
@@ -792,8 +847,13 @@ function startLevel(id) {
     toast("Clear the earlier level first.");
     return;
   }
+  const planet = worldById(level.world);
+  if (planet?.locked) {
+    toast("Coming soon.");
+    return;
+  }
   if (level.world === 2 && worldStars(S.profile, 1) < 8) {
-    toast("Earn 8 stars in Number Kingdom to open Fraction Forest.");
+    toast("Earn 8 stars on Sugarnova to open Fructara.");
     return;
   }
   S.run = { level, state: createState(level, (Date.now() + level.n * 97) >>> 0), used: new Set(), lock: null, movesUsed: 0 };
@@ -937,6 +997,33 @@ function onClick(event) {
     audio.toggle();
     render();
   } else if (action === "map") go("map");
+  else if (action === "planets") go("planets");
+  else if (action === "watch-story") {
+    S.storyReplay = S.screen;
+    S.storyStep = 0;
+    S.screen = "story";
+    render();
+  } else if (action === "story-skip") finishStory();
+  else if (action === "story-next") {
+    const slide = STORY[S.storyStep];
+    if (slide?.start || S.storyStep >= STORY.length - 1) finishStory();
+    else {
+      S.storyStep += 1;
+      render();
+    }
+  } else if (action === "pick-planet") {
+    const world = worldById(Number(button.dataset.world));
+    if (!world || world.locked) {
+      toast("Coming soon.");
+      return;
+    }
+    if (world.id === 2 && worldStars(S.profile, 1) < 8) {
+      toast("Earn 8 stars on Sugarnova to open Fructara.");
+      return;
+    }
+    S.world = world.id;
+    go("map");
+  }
   else if (action === "shop") go("shop");
   else if (action === "profile") go("profile");
   else if (action === "help") go("help");
@@ -959,8 +1046,12 @@ function onClick(event) {
     render();
   } else if (action === "world") {
     const world = Number(button.dataset.world);
+    if (world === 3) {
+      toast("Coming soon.");
+      return;
+    }
     if (world === 2 && worldStars(S.profile, 1) < 8) {
-      toast("Earn 8 stars in Number Kingdom to open Fraction Forest.");
+      toast("Earn 8 stars on Sugarnova to open Fructara.");
       return;
     }
     S.world = world;
@@ -1083,7 +1174,9 @@ function enter(profile) {
   S.firstVisit = profile.visits === 0;
   profile.visits += 1;
   S.formError = "";
-  S.screen = "greet";
+  S.storyStep = 0;
+  S.storyReplay = "";
+  S.screen = profile.seenStory ? "greet" : "story";
   rememberThisDevice();
   save();
   render();
@@ -1094,7 +1187,7 @@ function resumeSession() {
   const profile = S.db.currentId && S.db.profiles[S.db.currentId];
   if (!profile) return;
   S.profile = profile;
-  S.screen = "map";
+  S.screen = "planets";
 }
 
 function boot() {
