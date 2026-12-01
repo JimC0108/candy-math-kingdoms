@@ -244,7 +244,7 @@ const LAYER_FILES = new Set([
   "girl_shoes_shoes-star.webp"
 ]);
 
-const Z_ORDER = ["cape-back", "body", "shoes", "pin", "back", "head", "hairstyle", "hat", "neck", "face", "hair", "hand", "waist", "wrist", "pet"];
+const Z_ORDER = ["cape-back", "back", "body", "shoes", "pin", "head", "hairstyle", "hat", "neck", "face", "hair", "hand", "waist", "wrist", "pet"];
 
 export function sceneFile(background, world = 1) {
   const scene = SCENES.find((item) => item.id.slice(3) === (background || "world"));
