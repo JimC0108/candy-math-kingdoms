@@ -7,6 +7,8 @@ import {
 } from "../src/js/match3.js";
 import { ITEMS, TABS, chibiSVG, defaultHairStyle, mapHairStyle, isCustomHair, DEFAULT_AVATAR, wearField } from "../src/js/chibi.js";
 import { createProfile, migrateProfile, applyItem, buyItem } from "../src/js/storage.js";
+import fs from "node:fs";
+import path from "node:path";
 
 let passed = 0;
 let failed = 0;
@@ -183,6 +185,69 @@ test("Hair tab exists and candy colors need 12 stars", () => {
   profile.gems = 200;
   const result = buyItem(profile, pink);
   assert(!result.ok && result.reason === "stars", JSON.stringify(result));
+});
+
+
+test("new accessory layers exist for girl and boy, and old accessories migrate", () => {
+  const accessories = ITEMS.filter((item) => item.slot === "accessory" && item.painted && !item.retired);
+  const ids = accessories.map((item) => item.id);
+  const expectIds = [
+    "acc-star-glasses", "acc-heart-glasses", "acc-bow-tie", "acc-sailor-tie",
+    "acc-choker", "acc-pendant", "acc-chain-belt", "acc-pip-pack",
+    "acc-lollipop", "acc-wand", "acc-mini-bow", "acc-clip",
+    "acc-headband", "acc-muffs", "acc-wristband", "acc-explorer-badge",
+  ];
+  for (const id of expectIds) assert(ids.includes(id), `missing ${id}`);
+  const wand = ITEMS.find((item) => item.id === "acc-wand");
+  assert(wand.name === "Sparkle Wand", wand.name);
+  for (const id of ["acc-scarf", "acc-crown", "acc-flower", "acc-glasses", "acc-bow"]) {
+    const item = ITEMS.find((entry) => entry.id === id);
+    assert(item && item.retired, `${id} should be retired`);
+    assert(!ids.includes(id), `${id} still in shop list`);
+  }
+  const layers = fs.readdirSync(path.join("src", "art", "layers"));
+  for (const item of accessories) {
+    const slot = item.wear === "body-pin" ? "body" : item.wear;
+    for (const base of ["girl", "boy"]) {
+      const file = `${base}_${slot}_${item.id}.webp`;
+      assert(layers.includes(file), `missing layer ${file}`);
+    }
+  }
+  const raw = {
+    name: "Mia",
+    pin: "1234",
+    avatar: { base: "girl", accessory: "bow", hat: "none", outfit: "explorer" },
+    owned: ["acc-bow", "acc-scarf", "acc-wand", "acc-glasses", "acc-crown"],
+    gems: 10,
+    levels: {},
+    skills: {},
+    stats: {},
+  };
+  migrateProfile(raw);
+  assert(raw.avatar.hair === "mini-bow", `hair=${raw.avatar.hair}`);
+  assert(raw.avatar.neck === "none", `neck=${raw.avatar.neck}`);
+  assert(raw.avatar.face === "none", `face=${raw.avatar.face}`);
+  assert(raw.owned.includes("acc-mini-bow"), "bow maps to mini-bow in owned");
+  assert(!raw.owned.includes("acc-bow"), "old bow id dropped");
+  assert(!raw.owned.includes("acc-scarf"), "retired scarf dropped");
+  assert(!raw.owned.includes("acc-glasses"), "retired glasses dropped");
+  assert(raw.owned.includes("acc-wand"), "wand kept");
+  const split = {
+    name: "Leo",
+    pin: "2222",
+    avatar: { base: "boy", neck: "scarf", face: "glasses", hair: "crown", hand: "wand", outfit: "explorer" },
+    owned: ["acc-scarf", "acc-glasses", "acc-crown", "acc-wand"],
+    gems: 10,
+    levels: {},
+    skills: {},
+    stats: {},
+  };
+  migrateProfile(split);
+  assert(split.avatar.neck === "none" && split.avatar.face === "none" && split.avatar.hair === "none");
+  assert(split.avatar.hand === "wand");
+  const svg = chibiSVG({ ...DEFAULT_AVATAR, face: "star-glasses", back: "pip-pack" }, 120);
+  assert(svg.includes("girl_face_acc-star-glasses.webp"), svg);
+  assert(svg.includes("girl_back_acc-pip-pack.webp"), svg);
 });
 
 console.log(`${passed} passed, ${failed} failed`);

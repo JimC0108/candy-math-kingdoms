@@ -30,12 +30,12 @@ export const ITEMS = [
   { id: "shoes-sparkle", slot: "shoes", key: "sparkle", name: "Sparkle Shoes", price: 80, painted: true },
   { id: "shoes-star", slot: "shoes", key: "star", name: "Star Sneakers", price: 100, painted: true },
   { id: "acc-none", slot: "accessory", key: "none", name: "No Extra", price: 0 },
-  { id: "acc-scarf", slot: "accessory", wear: "neck", key: "scarf", name: "Rainbow Scarf", price: 50, painted: true },
-  { id: "acc-crown", slot: "accessory", wear: "hair", key: "crown", name: "Princess Crown", price: 120, painted: true },
-  { id: "acc-flower", slot: "accessory", wear: "hair", key: "flower", name: "Flower Power", price: 200, painted: true },
-  { id: "acc-wand", slot: "accessory", wear: "hand", key: "wand", name: "Star Wand", price: 80, painted: true },
-  { id: "acc-glasses", slot: "accessory", wear: "face", key: "glasses", name: "Round Glasses", price: 40, painted: true },
-  { id: "acc-bow", slot: "accessory", wear: "hair", key: "bow", name: "Hair Bow", price: 50, painted: true },
+  { id: "acc-scarf", slot: "accessory", wear: "neck", key: "scarf", name: "Rainbow Scarf", price: 50, painted: true, retired: true },
+  { id: "acc-crown", slot: "accessory", wear: "hair", key: "crown", name: "Princess Crown", price: 120, painted: true, retired: true },
+  { id: "acc-flower", slot: "accessory", wear: "hair", key: "flower", name: "Flower Power", price: 200, painted: true, retired: true },
+  { id: "acc-wand", slot: "accessory", wear: "hand", key: "wand", name: "Sparkle Wand", price: 80, painted: true },
+  { id: "acc-glasses", slot: "accessory", wear: "face", key: "glasses", name: "Round Glasses", price: 40, painted: true, retired: true },
+  { id: "acc-bow", slot: "accessory", wear: "hair", key: "bow", name: "Hair Bow", price: 50, painted: true, retired: true },
   { id: "pet-none", slot: "pet", key: "none", name: "No Pet", price: 0 },
   { id: "pet-puppy", slot: "pet", key: "puppy", name: "Puppy Pal", price: 80, painted: true },
   { id: "pet-kitty", slot: "pet", key: "kitty", name: "Kitty Friend", price: 80, painted: true },
@@ -142,6 +142,7 @@ export const DEFAULT_AVATAR = {
   waist: "none",
   wrist: "none",
   pet: "none",
+  pin: "none",
   background: "world",
   hairStyle: "waves",
   hairColor: "brown",
@@ -207,10 +208,6 @@ const LAYER_FILES = new Set([
   "boy_cape-back_outfit-pink.webp",
   "boy_cape-back_outfit-rainbow.webp",
   "boy_cape-back_outfit-star.webp",
-  "boy_face_acc-glasses.webp",
-  "boy_hair_acc-bow.webp",
-  "boy_hair_acc-crown.webp",
-  "boy_hair_acc-flower.webp",
   "boy_hand_acc-wand.webp",
   "boy_head_hat-cap.webp",
   "boy_head_hat-frog.webp",
@@ -219,7 +216,6 @@ const LAYER_FILES = new Set([
   "boy_head_hat-none.webp",
   "boy_head_hat-red.webp",
   "boy_head_hat-starlight.webp",
-  "boy_neck_acc-scarf.webp",
   "boy_shoes_shoes-boots.webp",
   "boy_shoes_shoes-sneakers.webp",
   "boy_shoes_shoes-sparkle.webp",
@@ -234,10 +230,6 @@ const LAYER_FILES = new Set([
   "girl_cape-back_outfit-pink.webp",
   "girl_cape-back_outfit-rainbow.webp",
   "girl_cape-back_outfit-star.webp",
-  "girl_face_acc-glasses.webp",
-  "girl_hair_acc-bow.webp",
-  "girl_hair_acc-crown.webp",
-  "girl_hair_acc-flower.webp",
   "girl_hand_acc-wand.webp",
   "girl_head_hat-cap.webp",
   "girl_head_hat-frog.webp",
@@ -246,14 +238,13 @@ const LAYER_FILES = new Set([
   "girl_head_hat-none.webp",
   "girl_head_hat-red.webp",
   "girl_head_hat-starlight.webp",
-  "girl_neck_acc-scarf.webp",
   "girl_shoes_shoes-boots.webp",
   "girl_shoes_shoes-sneakers.webp",
   "girl_shoes_shoes-sparkle.webp",
   "girl_shoes_shoes-star.webp"
 ]);
 
-const Z_ORDER = ["cape-back", "back", "body", "shoes", "head", "hairstyle", "hat", "neck", "face", "hair", "hand", "waist", "wrist", "pet"];
+const Z_ORDER = ["cape-back", "body", "shoes", "pin", "back", "head", "hairstyle", "hat", "neck", "face", "hair", "hand", "waist", "wrist", "pet"];
 
 export function sceneFile(background, world = 1) {
   const scene = SCENES.find((item) => item.id.slice(3) === (background || "world"));
@@ -290,6 +281,7 @@ function layerFile(base, slot, itemId) {
   if (slot === "hairstyle") return `${base}_hairstyle_${itemId}.webp`;
   if (slot === "hat" && itemId && itemId !== "hat-none") return `${base}_head_${itemId}.webp`;
   if (slot === "head") return `${base}_head_${itemId}.webp`;
+  if (slot === "pin") return `${base}_body_${itemId}.webp`;
   return `${base}_${slot}_${itemId}.webp`;
 }
 
@@ -337,6 +329,7 @@ export function chibiSVG(avatar = DEFAULT_AVATAR, size = 160, opts = {}) {
     hand: acc(avatar.hand),
     waist: acc(avatar.waist),
     wrist: acc(avatar.wrist),
+    pin: acc(avatar.pin),
     pet,
   };
   const layers = Z_ORDER.map((slot, index) => {

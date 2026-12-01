@@ -74,6 +74,26 @@ function pick(set, value, fallback = "none") {
   return set.has(value) ? value : fallback;
 }
 
+// Old shop accessories map to a new item or none. Wand keeps its id (now Sparkle Wand).
+const ACC_KEY_MIGRATE = {
+  scarf: "none",
+  glasses: "none",
+  crown: "none",
+  flower: "none",
+  bow: "mini-bow",
+};
+const ACC_OWNED_MIGRATE = {
+  "acc-scarf": null,
+  "acc-glasses": null,
+  "acc-crown": null,
+  "acc-flower": null,
+  "acc-bow": "acc-mini-bow",
+};
+function pickAcc(set, value, fallback = "none") {
+  const mapped = Object.prototype.hasOwnProperty.call(ACC_KEY_MIGRATE, value) ? ACC_KEY_MIGRATE[value] : value;
+  return pick(set, mapped, fallback);
+}
+
 
 export const CERT_GOAL = 400;
 export const REVIEW_GEMS = 2;
@@ -110,10 +130,10 @@ export function migrateProfile(profile) {
     hat: pick(HATS, saved.hat, "none"),
     outfit: pick(OUTFITS, saved.outfit, "explorer"),
     shoes: pick(SHOES, saved.shoes, "sneakers"),
-    neck: pick(NECK, saved.neck, "none"),
-    face: pick(FACE, saved.face, "none"),
-    hair: pick(HAIR_ACC, saved.hair, "none"),
-    hand: pick(HAND, saved.hand, "none"),
+    neck: pickAcc(NECK, saved.neck, "none"),
+    face: pickAcc(FACE, saved.face, "none"),
+    hair: pickAcc(HAIR_ACC, saved.hair, "none"),
+    hand: pickAcc(HAND, saved.hand, "none"),
     back: pick(BACK, saved.back, "none"),
     waist: pick(WAIST, saved.waist, "none"),
     wrist: pick(WRIST, saved.wrist, "none"),
@@ -125,15 +145,26 @@ export function migrateProfile(profile) {
   };
   const alreadySplit = saved.neck || saved.face || saved.hand || saved.shoes || HAIR_ACC.has(saved.hair);
   if (!alreadySplit && saved.accessory && saved.accessory !== "none") {
-    if (saved.accessory === "scarf") next.neck = "scarf";
-    else if (saved.accessory === "glasses") next.face = "glasses";
-    else if (saved.accessory === "wand") next.hand = "wand";
-    else if (HAIR_ACC.has(saved.accessory)) next.hair = saved.accessory;
+    const acc = Object.prototype.hasOwnProperty.call(ACC_KEY_MIGRATE, saved.accessory)
+      ? ACC_KEY_MIGRATE[saved.accessory]
+      : saved.accessory;
+    if (acc && acc !== "none") {
+      const item = ITEMS.find((entry) => entry.slot === "accessory" && entry.key === acc);
+      const field = item ? wearField(item) : "hair";
+      if (field && field !== "accessory") next[field] = acc;
+    }
   }
   profile.avatar = next;
   const owned = new Set(profile.owned || []);
+  for (const id of [...owned]) {
+    if (Object.prototype.hasOwnProperty.call(ACC_OWNED_MIGRATE, id)) {
+      owned.delete(id);
+      const mapped = ACC_OWNED_MIGRATE[id];
+      if (mapped) owned.add(mapped);
+    }
+  }
   for (const id of DEFAULT_OWNED) owned.add(id);
-    profile.owned = [...owned];
+  profile.owned = [...owned];
   if (profile.seenStory === undefined) profile.seenStory = true;
   profile.seenPlanets ||= {};
   profile.seenKingdoms ||= {};

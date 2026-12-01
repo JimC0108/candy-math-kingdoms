@@ -679,7 +679,7 @@ function topbar() {
 }
 
 function itemEquipped(profile, item) {
-  if (item.id === "acc-none") return ["neck", "face", "hair", "hand", "back", "waist", "wrist"].every((slot) => !profile.avatar[slot] || profile.avatar[slot] === "none");
+  if (item.id === "acc-none") return ["neck", "face", "hair", "hand", "back", "waist", "wrist", "pin"].every((slot) => !profile.avatar[slot] || profile.avatar[slot] === "none");
   const field = wearField(item);
   return profile.avatar[field] === item.key;
 }
