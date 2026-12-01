@@ -13,22 +13,22 @@ export const TABS = [
 
 export const ITEMS = [
   { id: "hat-none", slot: "hat", key: "none", name: "No Hat", price: 0 },
-  { id: "hat-starlight", slot: "hat", key: "starlight", name: "Starlight Hat", price: 50, painted: true },
-  { id: "hat-kitty", slot: "hat", key: "kitty", name: "Kitty Hood", price: 50, painted: true, hideHair: true },
-  { id: "hat-galaxy", slot: "hat", key: "galaxy", name: "Galaxy Wizard", price: 120, painted: true },
-  { id: "hat-frog", slot: "hat", key: "frog", name: "Froggy Hood", price: 50, painted: true, hideHair: true },
-  { id: "hat-red", slot: "hat", key: "red", name: "Red Hat", price: 80, painted: true },
-  { id: "hat-cap", slot: "hat", key: "cap", name: "Explorer Cap", price: 40, painted: true },
+  { id: "hat-starlight", slot: "hat", key: "starlight", name: "Starlight Hat", price: 50, painted: true, retired: true  },
+  { id: "hat-kitty", slot: "hat", key: "kitty", name: "Kitty Hood", price: 50, painted: true, hideHair: true, retired: true  },
+  { id: "hat-galaxy", slot: "hat", key: "galaxy", name: "Galaxy Wizard", price: 120, painted: true, retired: true  },
+  { id: "hat-frog", slot: "hat", key: "frog", name: "Froggy Hood", price: 50, painted: true, hideHair: true, retired: true  },
+  { id: "hat-red", slot: "hat", key: "red", name: "Red Hat", price: 80, painted: true, retired: true  },
+  { id: "hat-cap", slot: "hat", key: "cap", name: "Explorer Cap", price: 40, painted: true, retired: true  },
   { id: "outfit-explorer", slot: "outfit", key: "explorer", name: "Explorer Cape", price: 0 },
-  { id: "outfit-star", slot: "outfit", key: "star", name: "Star Cape", price: 50, painted: true },
-  { id: "outfit-knight", slot: "outfit", key: "knight", name: "Knight Tunic", price: 80, painted: true },
-  { id: "outfit-forest", slot: "outfit", key: "forest", name: "Forest Wrap", price: 80, painted: true },
-  { id: "outfit-rainbow", slot: "outfit", key: "rainbow", name: "Rainbow Robe", price: 120, painted: true },
-  { id: "outfit-pink", slot: "outfit", key: "pink", name: "Pink Hero", price: 50, painted: true },
+  { id: "outfit-star", slot: "outfit", key: "star", name: "Star Cape", price: 50, painted: true, retired: true  },
+  { id: "outfit-knight", slot: "outfit", key: "knight", name: "Knight Tunic", price: 80, painted: true, retired: true  },
+  { id: "outfit-forest", slot: "outfit", key: "forest", name: "Forest Wrap", price: 80, painted: true, retired: true  },
+  { id: "outfit-rainbow", slot: "outfit", key: "rainbow", name: "Rainbow Robe", price: 120, painted: true, retired: true  },
+  { id: "outfit-pink", slot: "outfit", key: "pink", name: "Pink Hero", price: 50, painted: true, retired: true  },
   { id: "shoes-sneakers", slot: "shoes", key: "sneakers", name: "Sneakers", price: 0 },
-  { id: "shoes-boots", slot: "shoes", key: "boots", name: "Rain Boots", price: 60, painted: true },
-  { id: "shoes-sparkle", slot: "shoes", key: "sparkle", name: "Sparkle Shoes", price: 80, painted: true },
-  { id: "shoes-star", slot: "shoes", key: "star", name: "Star Sneakers", price: 100, painted: true },
+  { id: "shoes-boots", slot: "shoes", key: "boots", name: "Rain Boots", price: 60, painted: true, retired: true  },
+  { id: "shoes-sparkle", slot: "shoes", key: "sparkle", name: "Sparkle Shoes", price: 80, painted: true, retired: true  },
+  { id: "shoes-star", slot: "shoes", key: "star", name: "Star Sneakers", price: 100, painted: true, retired: true  },
   { id: "acc-none", slot: "accessory", key: "none", name: "No Extra", price: 0 },
   { id: "acc-scarf", slot: "accessory", wear: "neck", key: "scarf", name: "Rainbow Scarf", price: 50, painted: true, retired: true },
   { id: "acc-crown", slot: "accessory", wear: "hair", key: "crown", name: "Princess Crown", price: 120, painted: true, retired: true },
@@ -42,14 +42,14 @@ export const ITEMS = [
   { id: "pet-dragon", slot: "pet", key: "dragon", name: "Tiny Dragon", price: 150, retired: true },
   { id: "pet-bird", slot: "pet", key: "bird", name: "Blue Bird", price: 50, retired: true },
   { id: "outfit-cloud-hoodie", slot: "outfit", key: "cloud-hoodie", name: "Cloud Hoodie", price: 50, painted: true },
-  { id: "outfit-plaid-picnic", slot: "outfit", key: "plaid-picnic", name: "Plaid Picnic", price: 80, painted: true },
+  { id: "outfit-plaid-picnic", slot: "outfit", key: "plaid-picnic", name: "Plaid Picnic", price: 80, painted: true, who: "girl"  },
   { id: "outfit-stripe-denim", slot: "outfit", key: "stripe-denim", name: "Stripe Sweater Denim", price: 80, painted: true },
   { id: "outfit-overalls", slot: "outfit", key: "overalls", name: "Picnic Overalls", price: 80, painted: true },
-  { id: "outfit-checker", slot: "outfit", key: "checker", name: "Checker Pop Jacket", price: 100, painted: true },
-  { id: "outfit-frog-garden", slot: "outfit", key: "frog-garden", name: "Frog Garden", price: 120, painted: true },
-  { id: "outfit-sailor", slot: "outfit", key: "sailor", name: "Sailor Picnic", price: 100, painted: true },
-  { id: "outfit-rose", slot: "outfit", key: "rose", name: "Rose Dream", price: 120, painted: true },
-  { id: "outfit-midnight", slot: "outfit", key: "midnight", name: "Midnight Hoodie", price: 80, painted: true },
+  { id: "outfit-checker", slot: "outfit", key: "checker", name: "Checker Pop Jacket", price: 100, painted: true, who: "boy"  },
+  { id: "outfit-frog-garden", slot: "outfit", key: "frog-garden", name: "Frog Garden", price: 120, painted: true, who: "girl"  },
+  { id: "outfit-sailor", slot: "outfit", key: "sailor", name: "Sailor Picnic", price: 100, painted: true, who: "boy"  },
+  { id: "outfit-rose", slot: "outfit", key: "rose", name: "Rose Dream", price: 120, painted: true, who: "girl"  },
+  { id: "outfit-midnight", slot: "outfit", key: "midnight", name: "Midnight Hoodie", price: 80, painted: true, who: "boy"  },
   { id: "shoes-velcro", slot: "shoes", key: "velcro", name: "Velcro Runners", price: 40, painted: true },
   { id: "shoes-bow", slot: "shoes", key: "bow", name: "Bow School Shoes", price: 50, painted: true },
   { id: "shoes-hikers", slot: "shoes", key: "hikers", name: "Tan Hikers", price: 60, painted: true },
@@ -73,7 +73,7 @@ export const ITEMS = [
   { id: "acc-choker", slot: "accessory", wear: "neck", key: "choker", name: "Candy Choker", price: 50, painted: true },
   { id: "acc-pendant", slot: "accessory", wear: "neck", key: "pendant", name: "Star Pendant", price: 80, painted: true },
   { id: "acc-chain-belt", slot: "accessory", wear: "waist", key: "chain-belt", name: "Chain Belt", price: 80, painted: true },
-  { id: "acc-pip-pack", slot: "accessory", wear: "back", key: "pip-pack", name: "Pip Pack", price: 100, painted: true },
+  { id: "acc-pip-pack", slot: "accessory", wear: "back", key: "pip-pack", name: "Pip Pack", price: 100, painted: true, retired: true  },
   { id: "acc-lollipop", slot: "accessory", wear: "hand", key: "lollipop", name: "Lollipop", price: 60, painted: true },
   { id: "acc-mini-bow", slot: "accessory", wear: "hair", key: "mini-bow", name: "Mini Hair Bow", price: 40, painted: true },
   { id: "acc-clip", slot: "accessory", wear: "hair", key: "clip", name: "Candy Hair Clip", price: 40, painted: true },
@@ -264,9 +264,18 @@ export function itemById(id) {
   return ITEMS.find((item) => item.id === id) || null;
 }
 
-export function itemsIn(slot) {
+export function itemsIn(slot, who) {
   if (slot === "hairstyle") return ITEMS.filter((item) => item.slot === "hairstyle" || item.slot === "haircolor");
-  return ITEMS.filter((item) => item.slot === slot);
+  const list = ITEMS.filter((item) => item.slot === slot);
+  if (!who) return list;
+  return list.filter((item) => !item.who || item.who === who);
+}
+
+export function mapOutfit(key, base) {
+  const item = ITEMS.find((entry) => entry.slot === "outfit" && entry.key === key && !entry.retired);
+  if (!item) return "explorer";
+  if (item.who && item.who !== base) return "cloud-hoodie";
+  return key;
 }
 
 export function wearField(item) {
@@ -301,7 +310,7 @@ function hideHairAccessory(hat, key) {
 // Same choices as compositor.compose. Hoods hide hair and hair accessories.
 export function chibiSVG(avatar = DEFAULT_AVATAR, size = 160, opts = {}) {
   const base = avatar.base === "boy" ? "boy" : "girl";
-  const outfit = `outfit-${avatar.outfit || "explorer"}`;
+  const outfit = `outfit-${mapOutfit(avatar.outfit || "explorer", base)}`;
   const hatKey = !avatar.hat || avatar.hat === "none" ? "none" : avatar.hat;
   const hat = hatKey === "none" ? "hat-none" : `hat-${hatKey}`;
   const shoes = `shoes-${avatar.shoes || "sneakers"}`;
@@ -317,7 +326,7 @@ export function chibiSVG(avatar = DEFAULT_AVATAR, size = 160, opts = {}) {
   const headId = useSplit ? "base" : (hatKey === "none" ? "none" : hat.replace("hat-", ""));
   const chosen = {
     "cape-back": outfit === "outfit-explorer" ? null : outfit,
-    back: acc(avatar.back),
+    back: avatar.back === "pip-pack" ? null : acc(avatar.back),
     body: outfit,
     shoes,
     head: useSplit ? "base" : hat,
@@ -330,7 +339,7 @@ export function chibiSVG(avatar = DEFAULT_AVATAR, size = 160, opts = {}) {
     waist: acc(avatar.waist),
     wrist: acc(avatar.wrist),
     pin: acc(avatar.pin),
-    straps: avatar.back === "pip-pack" ? "acc-pip-pack" : null,
+    straps: null,
     pet,
   };
   const layers = Z_ORDER.map((slot, index) => {

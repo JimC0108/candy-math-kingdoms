@@ -2,7 +2,7 @@ import { QUESTIONS, SKILLS, TIME_LIMIT, questionsFor, displayChoice } from "./qu
 import { answersMatch } from "./answers.js";
 import { LEVELS, WORLDS, worldById, levelsInKingdom, kingdomsIn, kingdomById, nextLevel, nextKingdom, kingdomOpen, planetOpen, planetSlides, kingdomSlides, starsFor } from "./levels.js";
 import { createState, trySwap, clearCells, cellsInBurst, shuffleState, grantMoves, hint, isSpecialKind, specialName, sparkleStep, breakOne, icingLeft, normalizeSpecial, isRibbon, isFizz, isBurst } from "./match3.js";
-import { chibiSVG, ITEMS, TABS, itemsIn, sceneFile, spriteURL, wearField, defaultHairStyle, mapHairStyle } from "./chibi.js";
+import { chibiSVG, ITEMS, TABS, itemsIn, sceneFile, spriteURL, wearField, defaultHairStyle, mapHairStyle, mapOutfit } from "./chibi.js";
 import { figureSVG } from "./figures.js";
 import { createAudio, getRelax, setRelax } from "./audio.js";
 import { LEADERBOARD_CONFIG } from "./leaderboard.config.js";
@@ -687,7 +687,7 @@ function itemEquipped(profile, item) {
 function shopHTML() {
   const profile = S.profile;
   const tab = TABS.some((item) => item.id === S.shopTab) ? S.shopTab : "hat";
-  const items = itemsIn(tab);
+  const items = itemsIn(tab, profile.avatar.base);
   const reward = S.celebrate;
   const wonKingdom = reward?.level?.kingdom ? kingdomById(reward.level.kingdom) : null;
   const ending = reward?.level?.n === 10 ? wonKingdom?.ending || "" : "";
@@ -1782,6 +1782,7 @@ function onClick(event) {
     const base = button.dataset.base === "boy" ? "boy" : "girl";
     S.profile.avatar.base = base;
     S.profile.avatar.hairStyle = mapHairStyle(S.profile.avatar.hairStyle, base);
+    S.profile.avatar.outfit = mapOutfit(S.profile.avatar.outfit, base);
     save();
     render();
   } else if (action === "skin") {

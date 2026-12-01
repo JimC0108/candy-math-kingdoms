@@ -1,5 +1,5 @@
 import { LEVELS, LEGACY_LEVELS } from "./levels.js";
-import { DEFAULT_AVATAR, DEFAULT_OWNED, ITEMS, SCENES, itemById, wearField, defaultHairStyle, mapHairStyle } from "./chibi.js";
+import { DEFAULT_AVATAR, DEFAULT_OWNED, ITEMS, SCENES, itemById, wearField, defaultHairStyle, mapHairStyle, mapOutfit } from "./chibi.js";
 
 const PROFILE_KEY = "cmq-profiles-v1";
 
@@ -81,6 +81,7 @@ const ACC_KEY_MIGRATE = {
   crown: "none",
   flower: "none",
   bow: "mini-bow",
+  "pip-pack": "none",
 };
 const ACC_OWNED_MIGRATE = {
   "acc-scarf": null,
@@ -88,7 +89,45 @@ const ACC_OWNED_MIGRATE = {
   "acc-crown": null,
   "acc-flower": null,
   "acc-bow": "acc-mini-bow",
+  "acc-pip-pack": null,
+  "outfit-star": "outfit-cloud-hoodie",
+  "outfit-knight": "outfit-overalls",
+  "outfit-forest": "outfit-frog-garden",
+  "outfit-rainbow": "outfit-cloud-hoodie",
+  "outfit-pink": "outfit-rose",
+  "hat-starlight": "hat-snowflake",
+  "hat-kitty": "hat-panda",
+  "hat-galaxy": "hat-owl",
+  "hat-frog": "hat-tiger",
+  "hat-red": "hat-pompom",
+  "hat-cap": "hat-newsboy",
+  "shoes-boots": "shoes-hikers",
+  "shoes-sparkle": "shoes-rainbow-velcro",
+  "shoes-star": "shoes-star-slipper",
 };
+const OUTFIT_KEY_MIGRATE = {
+  star: "cloud-hoodie",
+  knight: "overalls",
+  forest: "frog-garden",
+  rainbow: "cloud-hoodie",
+  pink: "rose",
+};
+const HAT_KEY_MIGRATE = {
+  starlight: "snowflake",
+  kitty: "panda",
+  galaxy: "owl",
+  frog: "tiger",
+  red: "pompom",
+  cap: "newsboy",
+};
+const SHOE_KEY_MIGRATE = {
+  boots: "hikers",
+  sparkle: "rainbow-velcro",
+  star: "star-slipper",
+};
+function remapKey(table, value) {
+  return Object.prototype.hasOwnProperty.call(table, value) ? table[value] : value;
+}
 function pickAcc(set, value, fallback = "none") {
   const mapped = Object.prototype.hasOwnProperty.call(ACC_KEY_MIGRATE, value) ? ACC_KEY_MIGRATE[value] : value;
   return pick(set, mapped, fallback);
@@ -127,14 +166,14 @@ export function migrateProfile(profile) {
   const next = {
     ...DEFAULT_AVATAR,
     base,
-    hat: pick(HATS, saved.hat, "none"),
-    outfit: pick(OUTFITS, saved.outfit, "explorer"),
-    shoes: pick(SHOES, saved.shoes, "sneakers"),
+    hat: pick(HATS, remapKey(HAT_KEY_MIGRATE, saved.hat), "none"),
+    outfit: mapOutfit(remapKey(OUTFIT_KEY_MIGRATE, saved.outfit || "explorer"), base),
+    shoes: pick(SHOES, remapKey(SHOE_KEY_MIGRATE, saved.shoes), "sneakers"),
     neck: pickAcc(NECK, saved.neck, "none"),
     face: pickAcc(FACE, saved.face, "none"),
     hair: pickAcc(HAIR_ACC, saved.hair, "none"),
     hand: pickAcc(HAND, saved.hand, "none"),
-    back: pick(BACK, saved.back, "none"),
+    back: pickAcc(BACK, saved.back, "none"),
     waist: pick(WAIST, saved.waist, "none"),
     wrist: pick(WRIST, saved.wrist, "none"),
     pet: pick(PETS, saved.pet, "none"),

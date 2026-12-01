@@ -143,13 +143,16 @@ test("hair and a gendered outfit equip on girl and boy without a missing layer",
   boy.hairStyle = mapHairStyle(boy.hairStyle, "boy");
   assert(boy.hairStyle === "short", "girl-only style maps to boy default");
   const g = chibiSVG(girl, 80);
-  const b = chibiSVG({ ...boy, hairStyle: "short", hairColor: "mint" }, 80);
+  const b = chibiSVG({ ...boy, hairStyle: "short", hairColor: "mint", outfit: "cloud-hoodie" }, 80);
   assert(g.includes("girl_hairstyle_pigtails.webp"), g.slice(0, 200));
   assert(g.includes("girl_body_outfit-plaid-picnic.webp"), "girl plaid body");
   assert(g.includes("girl_head_base.webp"), "split head for custom hair");
   assert(b.includes("boy_hairstyle_short.webp"), "boy hair");
-  assert(b.includes("boy_body_outfit-plaid-picnic.webp"), "boy plaid body");
+  assert(b.includes("boy_body_outfit-cloud-hoodie.webp"), "boy shared hoodie body");
   assert(b.includes("boy_head_base.webp"), "boy split head");
+  assert(!g.includes("boy_body_outfit-plaid-picnic.webp"));
+  const mapped = chibiSVG({ ...DEFAULT_AVATAR, base: "boy", outfit: "rose" }, 80);
+  assert(mapped.includes("boy_body_outfit-cloud-hoodie.webp"), "girl-only outfit falls back on boy");
   assert(isCustomHair(girl), "pink pigtails are custom");
   assert(!isCustomHair({ ...DEFAULT_AVATAR, base: "girl" }), "default girl is not custom");
 });
@@ -157,15 +160,24 @@ test("hair and a gendered outfit equip on girl and boy without a missing layer",
 test("migrateProfile keeps owned clothes and fills hair defaults", () => {
   const profile = createProfile("Nia", "1234", "boy");
   assert(profile.avatar.hairStyle === "short", profile.avatar.hairStyle);
-  profile.owned.push("outfit-pink");
+  profile.owned.push("outfit-pink", "hat-cap", "shoes-boots", "acc-pip-pack");
   profile.avatar.outfit = "pink";
+  profile.avatar.hat = "cap";
+  profile.avatar.shoes = "boots";
+  profile.avatar.back = "pip-pack";
   const raw = JSON.parse(JSON.stringify(profile));
   delete raw.avatar.hairStyle;
-  delete raw.avatar.back;
   migrateProfile(raw);
-  assert(raw.owned.includes("outfit-pink"), "closet kept");
+  assert(raw.owned.includes("outfit-rose") || raw.owned.includes("outfit-cloud-hoodie"), "pink maps to a new outfit");
+  assert(!raw.owned.includes("outfit-pink"), "old pink id dropped");
+  assert(raw.owned.includes("hat-newsboy"), "cap maps to newsboy");
+  assert(raw.owned.includes("shoes-hikers"), "boots map to hikers");
+  assert(!raw.owned.includes("acc-pip-pack"), "pip pack dropped from closet");
+  assert(raw.avatar.outfit === "cloud-hoodie", "boy does not keep girl-only rose");
+  assert(raw.avatar.hat === "newsboy", "cap remapped");
+  assert(raw.avatar.shoes === "hikers", "boots remapped");
+  assert(raw.avatar.back === "none", "pip pack unequips");
   assert(raw.avatar.hairStyle === "short", "boy default hair");
-  assert(raw.avatar.back === "none", "back default");
   assert(raw.owned.includes("color-brown"), "default hair color owned");
 });
 
@@ -193,17 +205,33 @@ test("new accessory layers exist for girl and boy, and old accessories migrate",
   const ids = accessories.map((item) => item.id);
   const expectIds = [
     "acc-star-glasses", "acc-heart-glasses", "acc-bow-tie", "acc-sailor-tie",
-    "acc-choker", "acc-pendant", "acc-chain-belt", "acc-pip-pack",
+    "acc-choker", "acc-pendant", "acc-chain-belt",
     "acc-lollipop", "acc-wand", "acc-mini-bow", "acc-clip",
     "acc-headband", "acc-muffs", "acc-wristband", "acc-explorer-badge",
   ];
   for (const id of expectIds) assert(ids.includes(id), `missing ${id}`);
   const wand = ITEMS.find((item) => item.id === "acc-wand");
   assert(wand.name === "Sparkle Wand", wand.name);
-  for (const id of ["acc-scarf", "acc-crown", "acc-flower", "acc-glasses", "acc-bow"]) {
+  for (const id of ["acc-scarf", "acc-crown", "acc-flower", "acc-glasses", "acc-bow", "acc-pip-pack"]) {
     const item = ITEMS.find((entry) => entry.id === id);
     assert(item && item.retired, `${id} should be retired`);
     assert(!ids.includes(id), `${id} still in shop list`);
+  }
+  const outfits = ITEMS.filter((item) => item.slot === "outfit" && !item.retired).map((item) => item.id);
+  for (const id of ["outfit-explorer", "outfit-cloud-hoodie", "outfit-plaid-picnic", "outfit-stripe-denim", "outfit-overalls", "outfit-frog-garden", "outfit-rose", "outfit-checker", "outfit-sailor", "outfit-midnight"]) {
+    assert(outfits.includes(id), `missing outfit ${id}`);
+  }
+  for (const id of ["outfit-star", "outfit-knight", "outfit-forest", "outfit-rainbow", "outfit-pink"]) {
+    const item = ITEMS.find((entry) => entry.id === id);
+    assert(item && item.retired, `${id} should be retired`);
+  }
+  const shoes = ITEMS.filter((item) => item.slot === "shoes" && !item.retired).map((item) => item.id);
+  for (const id of ["shoes-sneakers", "shoes-velcro", "shoes-bow", "shoes-hikers", "shoes-star-slipper", "shoes-clogs", "shoes-heart-slipper", "shoes-rainbow-velcro"]) {
+    assert(shoes.includes(id), `missing shoes ${id}`);
+  }
+  const hats = ITEMS.filter((item) => item.slot === "hat" && !item.retired).map((item) => item.id);
+  for (const id of ["hat-none", "hat-bunny", "hat-panda", "hat-fox", "hat-tiger", "hat-owl", "hat-pompom", "hat-trapper", "hat-newsboy", "hat-snowflake"]) {
+    assert(hats.includes(id), `missing hat ${id}`);
   }
   const layers = fs.readdirSync(path.join("src", "art", "layers"));
   for (const item of accessories) {
@@ -247,7 +275,8 @@ test("new accessory layers exist for girl and boy, and old accessories migrate",
   assert(split.avatar.hand === "wand");
   const svg = chibiSVG({ ...DEFAULT_AVATAR, face: "star-glasses", back: "pip-pack" }, 120);
   assert(svg.includes("girl_face_acc-star-glasses.webp"), svg);
-  assert(svg.includes("girl_back_acc-pip-pack.webp"), svg);
+  assert(!svg.includes("girl_back_acc-pip-pack.webp"), "hidden pip pack must not render");
+  assert(!svg.includes("girl_straps_acc-pip-pack.webp"), "hidden pip straps must not render");
 });
 
 console.log(`${passed} passed, ${failed} failed`);
