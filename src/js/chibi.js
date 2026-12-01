@@ -244,7 +244,7 @@ const LAYER_FILES = new Set([
   "girl_shoes_shoes-star.webp"
 ]);
 
-const Z_ORDER = ["cape-back", "back", "body", "shoes", "pin", "head", "hairstyle", "hat", "neck", "face", "hair", "hand", "waist", "wrist", "pet"];
+const Z_ORDER = ["cape-back", "back", "body", "shoes", "pin", "straps", "head", "hairstyle", "hat", "neck", "face", "hair", "hand", "waist", "wrist", "pet"];
 
 export function sceneFile(background, world = 1) {
   const scene = SCENES.find((item) => item.id.slice(3) === (background || "world"));
@@ -289,7 +289,7 @@ function hasLayer(file) {
   if (LAYER_FILES.has(file)) return true;
   const map = typeof window !== "undefined" ? window.SPRITE_DATA : null;
   if (map && map[file]) return true;
-  return /^(girl|boy)_(head_base|hairstyle_|body_outfit-|body_acc-|shoes_shoes-|head_hat-|(face|neck|hand|back|waist|hair|wrist)_acc-)/.test(file);
+  return /^(girl|boy)_(head_base|hairstyle_|body_outfit-|body_acc-|shoes_shoes-|head_hat-|(face|neck|hand|back|waist|hair|wrist|straps)_acc-)/.test(file);
 }
 
 function hideHairAccessory(hat, key) {
@@ -330,6 +330,7 @@ export function chibiSVG(avatar = DEFAULT_AVATAR, size = 160, opts = {}) {
     waist: acc(avatar.waist),
     wrist: acc(avatar.wrist),
     pin: acc(avatar.pin),
+    straps: avatar.back === "pip-pack" ? "acc-pip-pack" : null,
     pet,
   };
   const layers = Z_ORDER.map((slot, index) => {
