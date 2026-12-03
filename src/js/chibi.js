@@ -38,6 +38,7 @@ export const ITEMS = [
   { id: "pet-none", slot: "pet", key: "none", name: "No Pet", price: 0 },
   { id: "pet-puppy", slot: "pet", key: "puppy", name: "Puppy Pal", price: 80, painted: true },
   { id: "pet-kitty", slot: "pet", key: "kitty", name: "Kitty Friend", price: 80, painted: true },
+  { id: "pet-cloud", slot: "pet", key: "cloud", name: "Cloudy", price: 120, painted: true },
   { id: "pet-dragon", slot: "pet", key: "dragon", name: "Tiny Dragon", price: 150, retired: true },
   { id: "pet-bird", slot: "pet", key: "bird", name: "Blue Bird", price: 50, retired: true },
 ];
@@ -79,6 +80,7 @@ export const DEFAULT_AVATAR = {
 export const DEFAULT_OWNED = ["hat-none", "outfit-explorer", "shoes-sneakers", "acc-none", "pet-none", "bg-world"];
 
 const LAYER_FILES = new Set([
+  "*_pet_pet-cloud.webp",
   "*_pet_pet-kitty.webp",
   "*_pet_pet-puppy.webp",
   "boy_body_outfit-explorer.webp",
